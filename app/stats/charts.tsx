@@ -1,5 +1,7 @@
 import { formatDayKeyShort } from "@/lib/date";
 import { RATING_OPTIONS } from "@/lib/ratings";
+import { forgettingCurves, type FsrsSettings } from "@/lib/fsrs";
+import { ForgettingCurveChart } from "./ForgettingCurveChart";
 
 /**
  * グラフの配色。dataviz スキルの検証済みパレットを使用し、
@@ -264,5 +266,91 @@ function TableView({
         </table>
       )}
     </details>
+  );
+}
+
+// ============================================================
+// 忘却曲線(初めて解いた後に、どれくらいの確率で思い出せるか)
+// ============================================================
+
+/** 「2.3日」「15日」のように、目標保持率まで下がる日数を短く書く */
+function formatDays(d: number) {
+  return d < 10 ? `${d.toFixed(1)}日` : `${Math.round(d)}日`;
+}
+
+export function ForgettingCurve({
+  settings,
+  optimizedAt,
+}: {
+  settings: FsrsSettings;
+  /** 個人最適化した日時。未実行なら null */
+  optimizedAt: string | null;
+}) {
+  const curves = forgettingCurves(settings);
+  const series = curves.byGrade.map((c) => ({
+    label: RATING_LABELS[c.grade - 1],
+    values: c.values,
+    daysToTarget: c.daysToTarget,
+  }));
+  const standard = curves.standardGood && {
+    label: "標準の「解けた」",
+    ...curves.standardGood,
+  };
+  const target = settings.requestRetention;
+  const good = series[2];
+
+  return (
+    <figure className="viz m-0">
+      <figcaption className={`mb-1 ${CAPTION}`}>自分の忘却曲線(初めて解いた後)</figcaption>
+      <p className={`mb-3 ${AXIS_TEXT}`}>
+        初めて解いた問題を、何日後にどれくらいの確率で思い出せるか。最初に付けた評価ごとの曲線で、
+        点線の目標 {Math.round(target * 100)}% を下回る頃が最初の復習日になります
+      </p>
+
+      {optimizedAt && standard ? (
+        <p className="mb-3 rounded-md bg-ink-50 px-3 py-2 text-xs text-ink-700 dark:bg-ink-900 dark:text-ink-200">
+          あなたの履歴で最適化したパラメータの曲線です。最初に「解けた」問題は、
+          あなたは<strong className="font-bold">{formatDays(good.daysToTarget)}</strong>、
+          標準では{formatDays(standard.daysToTarget)}で目標を下回ります。
+        </p>
+      ) : (
+        <p className="mb-3 rounded-md bg-ink-50 px-3 py-2 text-xs text-ink-700 dark:bg-ink-900 dark:text-ink-200">
+          まだ個人最適化していないので、標準のパラメータの曲線です。
+          設定の「パラメータの個人最適化」を実行すると、自分の履歴に合わせた曲線になります。
+        </p>
+      )}
+
+      <ForgettingCurveChart days={curves.days} series={series} standard={standard} target={target} />
+
+      <details className="mt-3">
+        <summary className="cursor-pointer text-xs text-ink-500 hover:text-ink-700 dark:text-ink-400 dark:hover:text-ink-200">
+          数値を表で見る
+        </summary>
+        <table className="mt-2 w-full text-xs tabular-nums">
+          <thead>
+            <tr className="text-ink-500 dark:text-ink-400">
+              <th scope="col" className="py-1 text-left font-medium">最初の評価</th>
+              {[1, 3, 7, 14, 30].map((d) => (
+                <th key={d} scope="col" className="py-1 text-right font-medium">{d}日後</th>
+              ))}
+              <th scope="col" className="py-1 text-right font-medium">目標まで</th>
+            </tr>
+          </thead>
+          <tbody className="text-ink-800 dark:text-ink-200">
+            {[...series, ...(standard ? [standard] : [])].map((s) => (
+              <tr key={s.label} className="border-t border-ink-100 dark:border-ink-800">
+                <th scope="row" className="py-1 text-left font-normal">{s.label}</th>
+                {[1, 3, 7, 14, 30].map((d) => (
+                  <td key={d} className="py-1 text-right">
+                    {Math.round(s.values[curves.days.indexOf(d)] * 100)}%
+                  </td>
+                ))}
+                <td className="py-1 text-right">{formatDays(s.daysToTarget)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
+    </figure>
   );
 }

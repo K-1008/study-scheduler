@@ -1,5 +1,6 @@
 import { getStats } from "@/lib/queries";
-import { ChartStyles, DailyReviewChart, RatingChart, TagChart } from "./charts";
+import { getUserSettingsRow, settingsForTag } from "@/lib/settings";
+import { ChartStyles, DailyReviewChart, ForgettingCurve, RatingChart, TagChart } from "./charts";
 
 function StatTile({ label, value, unit }: { label: string; value: number; unit: string }) {
   return (
@@ -22,7 +23,7 @@ function Card({ children }: { children: React.ReactNode }) {
 }
 
 export default async function StatsPage() {
-  const stats = await getStats();
+  const [stats, settingsRow] = await Promise.all([getStats(), getUserSettingsRow()]);
 
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
@@ -44,6 +45,13 @@ export default async function StatsPage() {
 
         <Card>
           <RatingChart counts={stats.ratingCounts} />
+        </Card>
+
+        <Card>
+          <ForgettingCurve
+            settings={settingsForTag(settingsRow, null)}
+            optimizedAt={settingsRow?.optimized_at ?? null}
+          />
         </Card>
 
         {stats.byTag.length > 0 && (

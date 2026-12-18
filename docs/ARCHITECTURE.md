@@ -109,7 +109,7 @@ export default async function HomePage() {
 
 - **APIエンドポイントを書かなくてよい**。`/api/items` のようなルートと、それを呼ぶ `fetch` の両方が不要になる
 - **クライアントの状態管理が要らない**。当初 TanStack Query を入れたが、サーバー側で完結したため一度も使わず削除した
-- **JavaScriptを送る量が減る**。クライアントコンポーネントは次の7つだけで、いずれもブラウザでしかできないこと(押した瞬間の反応、確認ダイアログ、画面の古さの検知、端末への保存)に限っている
+- **JavaScriptを送る量が減る**。クライアントコンポーネントは次の8つだけで、いずれもブラウザでしかできないこと(押した瞬間の反応、確認ダイアログ、画面の古さの検知、端末への保存)に限っている
 
 | ファイル | ブラウザ側が必要な理由 |
 |---|---|
@@ -119,6 +119,7 @@ export default async function HomePage() {
 | `TagBulkButton.tsx` | 科目まとめて停止・再開。件数を示した確認 |
 | `FreshnessRefresher.tsx` | 端末に残した前回の画面を出したときや、開いたまま日付が変わったときに画面を再取得する |
 | `NavLinks.tsx` | 今いる画面のリンクに下線を引く |
+| `stats/ForgettingCurveChart.tsx` | 忘却曲線に指を置いた日の値を出す |
 | `ServiceWorker.tsx` | 前回の画面を端末に残す仕組み(`public/sw.js`)の登録と、ログアウト後の削除 |
 
 更新処理は **Server Actions** で書いた。フォームの `action` に関数を直接渡せる。
