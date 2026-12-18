@@ -5,7 +5,9 @@ import { AddSolvedForm } from "@/app/AddSolvedForm";
 import { ItemRow } from "@/app/ItemRow";
 import { ReviewCard } from "@/app/ReviewCard";
 import { reviewCountOf } from "@/lib/types";
-import { describeOverdue } from "@/lib/ratings";
+import { describeOverdue, previewLabels } from "@/lib/ratings";
+import { getUserSettingsRow, settingsForTag } from "@/lib/settings";
+import type { ItemWithReviewState } from "@/lib/types";
 
 /** 期限切れが溜まっても圧迫感が出ないよう、最初はこの件数だけ見せる */
 const OVERDUE_PREVIEW = 5;
@@ -48,12 +50,18 @@ export default async function HomePage({
   searchParams: Promise<{ tag?: string; added?: string; error?: string }>;
 }) {
   const { tag, added, error } = await searchParams;
-  const [due, allItems, tags, suspended] = await Promise.all([
+  const [due, allItems, tags, suspended, settingsRow] = await Promise.all([
     getDueBuckets(tag),
     getActiveItems(),
     getTags(),
     getSuspendedItems(),
+    getUserSettingsRow(),
   ]);
+
+  // 評価ボタンの下に出す次回の目安。科目ごとの目標保持率も反映する
+  const now = new Date();
+  const previewsOf = (item: ItemWithReviewState) =>
+    previewLabels(item.review_states!, settingsForTag(settingsRow, item.tag), now);
 
   const overduePreview = due.overdue.slice(0, OVERDUE_PREVIEW);
   const overdueRest = due.overdue.slice(OVERDUE_PREVIEW);
@@ -99,6 +107,7 @@ export default async function HomePage({
               <ReviewCard
                 key={item.id}
                 item={item}
+                previews={previewsOf(item)}
                 overdue
                 overdueLabel={describeOverdue(new Date(item.review_states!.due))}
               />
@@ -115,6 +124,7 @@ export default async function HomePage({
                   <ReviewCard
                     key={item.id}
                     item={item}
+                    previews={previewsOf(item)}
                     overdue
                     overdueLabel={describeOverdue(new Date(item.review_states!.due))}
                   />
@@ -140,7 +150,7 @@ export default async function HomePage({
         ) : (
           <ul className="space-y-3">
             {due.today.map((item) => (
-              <ReviewCard key={item.id} item={item} />
+              <ReviewCard key={item.id} item={item} previews={previewsOf(item)} />
             ))}
           </ul>
         )}

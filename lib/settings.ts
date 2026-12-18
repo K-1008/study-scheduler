@@ -18,7 +18,14 @@ export interface UserSettingsRow {
  * 未設定(またはタグなし)の場合は全体設定に従う。
  */
 export async function getUserSettings(tag?: string | null): Promise<FsrsSettings> {
-  const row = await getUserSettingsRow();
+  return settingsForTag(await getUserSettingsRow(), tag);
+}
+
+/**
+ * 読み込み済みの設定行から、その科目の設定を組み立てる。
+ * 一覧で項目ごとに getUserSettings を呼ぶと、そのたびにDBへ問い合わせてしまうため。
+ */
+export function settingsForTag(row: UserSettingsRow | null, tag?: string | null): FsrsSettings {
   if (!row) return DEFAULT_SETTINGS;
 
   const perTag = tag ? row.tag_retention?.[tag] : undefined;

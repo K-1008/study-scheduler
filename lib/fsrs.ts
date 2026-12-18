@@ -1,4 +1,4 @@
-import { fsrs, createEmptyCard, type Card, type Grade, type FSRS } from "ts-fsrs";
+import { fsrs, createEmptyCard, Rating, type Card, type Grade, type FSRS } from "ts-fsrs";
 
 export type { Grade };
 export { Rating, State, default_w } from "ts-fsrs";
@@ -89,4 +89,21 @@ export function scheduleNext(
   const card = rowToCard(row);
   const { card: nextCard } = buildScheduler(settings).next(card, now, rating);
   return { nextRow: cardToRow(nextCard) };
+}
+
+/**
+ * 4つの評価それぞれで次回がいつになるかを試算する(保存はしない)。
+ * 評価ボタンの下に「3日後」と出すため。押す前に結果が分かると、言葉で迷いにくい。
+ */
+export function previewNextDues(
+  row: ReviewStateRow,
+  now: Date = new Date(),
+  settings: FsrsSettings = DEFAULT_SETTINGS,
+): Record<Grade, Date> {
+  const scheduler = buildScheduler(settings);
+  const card = rowToCard(row);
+  const grades = [Rating.Again, Rating.Hard, Rating.Good, Rating.Easy] as const;
+  return Object.fromEntries(
+    grades.map((g) => [g, scheduler.next(card, now, g).card.due]),
+  ) as Record<Grade, Date>;
 }

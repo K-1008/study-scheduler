@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { getItemDetail } from "@/lib/queries";
 import { updateItem, resumeItem } from "@/app/items/actions";
 import { ReviewButtons } from "@/app/reviews/ReviewButtons";
-import { RATING_LABEL, describeInterval, ratingOption } from "@/lib/ratings";
+import { RATING_LABEL, describeInterval, ratingOption, previewLabels } from "@/lib/ratings";
+import { getUserSettings } from "@/lib/settings";
 import { toDayKey } from "@/lib/date";
 
 const STATE_LABEL: Record<number, string> = {
@@ -26,6 +27,11 @@ export default async function ItemDetailPage({
   const { item, logs } = await getItemDetail(id);
 
   if (!item) notFound();
+
+  // 評価ボタンの下に出す次回の目安
+  const previews = item.review_states
+    ? previewLabels(item.review_states, await getUserSettings(item.tag))
+    : undefined;
 
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
@@ -123,7 +129,10 @@ export default async function ItemDetailPage({
               <p className="mb-2 text-sm font-medium text-ink-700 dark:text-ink-300">
                 今すぐ復習を記録する
               </p>
-              <ReviewButtons itemId={item.id} />
+              <ReviewButtons
+                itemId={item.id}
+                previews={previews}
+              />
             </>
           )}
         </div>

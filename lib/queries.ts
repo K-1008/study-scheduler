@@ -4,7 +4,7 @@ import { toDayKey, todayKey, shiftDayKey, isDueBy } from "@/lib/date";
 import { countTrainableItems, type RawLog } from "@/lib/optimizer";
 
 const ITEM_SELECT =
-  "id, title, tag, is_archived, created_at, review_states(due, state, stability, difficulty, reps, lapses), review_logs(count)";
+  "id, title, tag, is_archived, created_at, review_states(due, state, stability, difficulty, elapsed_days, scheduled_days, learning_steps, reps, lapses, last_review), review_logs(count)";
 
 /**
  * 停止していない項目を、FSRSの現在状態と復習履歴の件数付きで取得する。

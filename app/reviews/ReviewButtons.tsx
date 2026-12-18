@@ -14,7 +14,14 @@ import {
 import { RatingFace } from "@/app/RatingFace";
 import { submitReview } from "./actions";
 
-export function ReviewButtons({ itemId }: { itemId: string }) {
+export function ReviewButtons({
+  itemId,
+  previews,
+}: {
+  itemId: string;
+  /** 評価 1〜4 → 次回の目安(「3日後」)。サーバーで試算したもの */
+  previews?: Record<number, string>;
+}) {
   const [pending, setPending] = useState<Grade | null>(null);
   const [done, setDone] = useState<{ grade: Grade; next: string } | null>(null);
   const router = useRouter();
@@ -62,7 +69,7 @@ export function ReviewButtons({ itemId }: { itemId: string }) {
                 : `${RATING_BUTTON_IDLE} ${pending !== null ? "opacity-40" : ""}`
             }`}
           >
-            <RatingFace opt={opt} active={isClicked} />
+            <RatingFace opt={opt} active={isClicked} next={previews?.[opt.grade]} />
           </button>
         );
       })}
