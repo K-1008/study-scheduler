@@ -3,12 +3,12 @@
 --
 -- 期待される結果(4行):
 --   study_items         | true | 4
---   study_review_logs   | true | 2
+--   study_review_logs   | true | 3
 --   study_review_states | true | 4
 --   study_settings      | true | 4
 --
 -- rls_enabled が false、または policy_count が 0 の場合は
--- 0004_shared_project.sql を最初から流し直してください。
+-- 0004_shared_project.sql と 0005_undo_and_exam_dates.sql を流し直してください。
 
 select
   t.tablename,

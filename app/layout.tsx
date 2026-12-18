@@ -6,6 +6,7 @@ import { FreshnessRefresher } from "@/app/FreshnessRefresher";
 import { ServiceWorker } from "@/app/ServiceWorker";
 import { todayKey } from "@/lib/date";
 import { THEME_COLORS, THEME_SCRIPT } from "@/lib/theme";
+import { InlineScript } from "@/app/InlineScript";
 
 // 本文: 教材にも使われるUD書体。小さい文字や数字の読み間違いが少ない
 const body = BIZ_UDPGothic({
@@ -79,7 +80,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <head>
         {/* 端末に保存したライト/ダークの選択を、画面を描く前に当てる(lib/theme.ts) */}
-        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <InlineScript html={THEME_SCRIPT} />
       </head>
       <body className="flex min-h-full flex-col">
         <FreshnessRefresher renderedAt={renderedAt} renderedOn={todayKey()} />

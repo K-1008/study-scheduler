@@ -10,6 +10,8 @@ import {
   type FSRS,
 } from "ts-fsrs";
 
+import { dayKeyDiff, dayKeyToDate, shiftDayKey, toDayKey } from "@/lib/date";
+
 export type { Grade };
 export { Rating, State, default_w } from "ts-fsrs";
 
@@ -19,6 +21,11 @@ export interface FsrsSettings {
   requestRetention: number;
   /** 個人最適化したパラメータ21個。null なら既定値 */
   params: number[] | null;
+  /**
+   * その科目の試験日("YYYY-MM-DD")。あれば、次回が試験の前日より後になる場合に
+   * 前日へ繰り上げる。試験直前に一度も見直さないまま本番を迎えるのを防ぐため
+   */
+  examDay?: string | null;
 }
 
 export const DEFAULT_SETTINGS: FsrsSettings = {
@@ -89,6 +96,24 @@ export function initialReviewState(now: Date = new Date()): ReviewStateRow {
   return cardToRow(createEmptyCard(now));
 }
 
+/**
+ * 試験日があり、次回が試験の前日より後なら、前日に繰り上げる。
+ * 今日がもう前日(か試験当日)なら何もしない。そこから先は試験後の通常の間隔でよい。
+ * 記憶の推定(安定度など)には触れず、出題日だけを早める。早めに解き直しても
+ * FSRS は実際の経過日数で次を計算するので、推定は崩れない。
+ */
+function fitBeforeExam(card: Card, now: Date, examDay: string | null | undefined): Card {
+  if (!examDay) return card;
+  const lastPrepDay = shiftDayKey(examDay, -1);
+  const today = toDayKey(now);
+  if (today >= lastPrepDay || toDayKey(card.due) <= lastPrepDay) return card;
+  return {
+    ...card,
+    due: dayKeyToDate(lastPrepDay),
+    scheduled_days: dayKeyDiff(today, lastPrepDay),
+  };
+}
+
 /** 現在のFSRS状態にレーティングを適用し、次の状態を算出する */
 export function scheduleNext(
   row: ReviewStateRow,
@@ -98,7 +123,19 @@ export function scheduleNext(
 ) {
   const card = rowToCard(row);
   const { card: nextCard } = buildScheduler(settings).next(card, now, rating);
-  return { nextRow: cardToRow(nextCard) };
+  return { nextRow: cardToRow(fitBeforeExam(nextCard, now, settings.examDay)) };
+}
+
+/**
+ * 今この時点で思い出せる確率(0〜1)。期限切れを、忘れていそうな順に並べるのに使う。
+ * 期日を過ぎた日数が同じでも、覚えの浅い問題ほど早く忘れるので、日数より正確に並ぶ。
+ */
+export function retrievabilityNow(
+  row: ReviewStateRow,
+  now: Date = new Date(),
+  settings: FsrsSettings = DEFAULT_SETTINGS,
+): number {
+  return buildScheduler(settings).get_retrievability(rowToCard(row), now, false);
 }
 
 /**
@@ -114,7 +151,7 @@ export function previewNextDues(
   const card = rowToCard(row);
   const grades = [Rating.Again, Rating.Hard, Rating.Good, Rating.Easy] as const;
   return Object.fromEntries(
-    grades.map((g) => [g, scheduler.next(card, now, g).card.due]),
+    grades.map((g) => [g, fitBeforeExam(scheduler.next(card, now, g).card, now, settings.examDay).due]),
   ) as Record<Grade, Date>;
 }
 

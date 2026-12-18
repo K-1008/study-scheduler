@@ -6,7 +6,16 @@ import { ItemRow } from "@/app/ItemRow";
 import { ReviewCard } from "@/app/ReviewCard";
 import { reviewCountOf } from "@/lib/types";
 import { describeOverdue, previewLabels } from "@/lib/ratings";
-import { getUserSettingsRow, settingsForTag } from "@/lib/settings";
+import {
+  EXAM_BOOST_DAYS,
+  getUserSettingsRow,
+  settingsForTag,
+  upcomingExamDay,
+} from "@/lib/settings";
+import { retrievabilityNow } from "@/lib/fsrs";
+import { dayKeyDiff, formatDayKeyShort, todayKey } from "@/lib/date";
+import { getRecentUndoable } from "@/lib/undo";
+import { UndoBanner } from "@/app/UndoBanner";
 import type { ItemWithReviewState } from "@/lib/types";
 
 /** 期限切れが溜まっても圧迫感が出ないよう、最初はこの件数だけ見せる */
@@ -47,15 +56,16 @@ function Notice({ text, tone }: { text: string; tone: "ok" | "error" }) {
 export default async function HomePage({
   searchParams,
 }: {
-  searchParams: Promise<{ tag?: string; added?: string; error?: string }>;
+  searchParams: Promise<{ tag?: string; added?: string; error?: string; undo?: string }>;
 }) {
-  const { tag, added, error } = await searchParams;
-  const [due, allItems, tags, suspended, settingsRow] = await Promise.all([
+  const { tag, added, error, undo: undoParam } = await searchParams;
+  const [due, allItems, tags, suspended, settingsRow, recent] = await Promise.all([
     getDueBuckets(tag),
     getActiveItems(),
     getTags(),
     getSuspendedItems(),
     getUserSettingsRow(),
+    getRecentUndoable(undoParam),
   ]);
 
   // 評価ボタンの下に出す次回の目安。科目ごとの目標保持率も反映する
@@ -63,8 +73,26 @@ export default async function HomePage({
   const previewsOf = (item: ItemWithReviewState) =>
     previewLabels(item.review_states!, settingsForTag(settingsRow, item.tag), now);
 
-  const overduePreview = due.overdue.slice(0, OVERDUE_PREVIEW);
-  const overdueRest = due.overdue.slice(OVERDUE_PREVIEW);
+  // 期限切れは「いま思い出せる確率」が低い順に並べる。期日の古さだけでなく、
+  // 覚えの強さ(安定性)も効くので、忘れていそうなものから手を付けられる
+  const recall = new Map(
+    due.overdue.map((item) => [
+      item.id,
+      retrievabilityNow(item.review_states!, now, settingsForTag(settingsRow, item.tag)),
+    ]),
+  );
+  const overdue = [...due.overdue].sort((a, b) => recall.get(a.id)! - recall.get(b.id)!);
+  const overduePreview = overdue.slice(0, OVERDUE_PREVIEW);
+  const overdueRest = overdue.slice(OVERDUE_PREVIEW);
+
+  // 近い試験日。試験日を設定した科目のうち、まだ来ていないもの
+  const today = todayKey();
+  const exams = Object.keys(settingsRow?.tag_exam_dates ?? {})
+    .map((t) => ({ tag: t, day: upcomingExamDay(settingsRow, t, today) }))
+    .filter((e): e is { tag: string; day: string } => e.day !== null)
+    .filter((e) => !tag || e.tag === tag)
+    .map((e) => ({ ...e, days: dayKeyDiff(today, e.day) }))
+    .sort((a, b) => a.days - b.days);
 
   // 停止中の項目を科目ごとに数える。まとめて再開するボタンに使う
   const suspendedTagCounts = new Map<string, number>();
@@ -87,6 +115,32 @@ export default async function HomePage({
     <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6">
       {added && <Notice text={added} tone="ok" />}
       {error && <Notice text={error} tone="error" />}
+      {recent && <UndoBanner undo={recent} back="/" />}
+
+      {exams.length > 0 && (
+        <ul className="mb-4 flex flex-wrap gap-2">
+          {exams.map((e) => (
+            <li
+              key={e.tag}
+              className="rounded-md bg-white px-3 py-1.5 text-xs text-ink-700 ring-1 ring-ink-200 dark:bg-ink-900 dark:text-ink-300 dark:ring-ink-700"
+              title={
+                e.days <= EXAM_BOOST_DAYS
+                  ? "試験が近いので、復習を多めにし、前日までに必ず1回復習が来るようにしています"
+                  : undefined
+              }
+            >
+              <span className="font-semibold">{e.tag}</span> の試験(
+              {formatDayKeyShort(e.day)})まで
+              <span className="mx-0.5 font-hand text-base tabular-nums text-shu-700 dark:text-shu-300">
+                {e.days === 0 ? "今日" : `あと${e.days}日`}
+              </span>
+              {e.days > 0 && e.days <= EXAM_BOOST_DAYS && (
+                <span className="ml-1 text-ink-500 dark:text-ink-400">・復習多め</span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
 
       <AddSolvedForm tags={tags} />
 
@@ -99,7 +153,7 @@ export default async function HomePage({
             title="期限切れ"
             count={due.overdue.length}
             tone="shu"
-            note="忘れかけているので先に"
+            note="忘れていそうな順"
           />
 
           <ul className="space-y-3">

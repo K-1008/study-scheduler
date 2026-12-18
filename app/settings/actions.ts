@@ -3,9 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { isDayKey } from "@/lib/date";
 import { optimizeParameters, MIN_TRAINABLE_ITEMS, type RawLog } from "@/lib/optimizer";
 
 function tableHint(message: string) {
+  if (message.includes("tag_exam_dates")) {
+    return "試験日を保存する列がまだありません。supabase/migrations/0005_undo_and_exam_dates.sql を Supabase の SQL Editor で実行してください。";
+  }
   return message.includes("study_settings")
     ? "study_settings テーブルがまだ作られていません。supabase/migrations/0004_shared_project.sql を Supabase の SQL Editor で実行してください。"
     : message;
@@ -195,4 +199,43 @@ export async function resetParameters() {
   revalidatePath("/settings");
   revalidatePath("/");
   redirect(`/settings?saved=${encodeURIComponent("既定のパラメータに戻しました。")}`);
+}
+
+/**
+ * 科目ごとの試験日をまとめて保存する。
+ *
+ * フォームは科目ごとに `exam:<科目名>` という名前で "YYYY-MM-DD" を送る。
+ * 空は「試験日なし」で、その科目のキーを削除する。
+ * 試験日が近い科目は、目標保持率の引き上げと前日までの復習が自動でかかる(lib/settings.ts)。
+ */
+export async function saveExamDates(formData: FormData) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) throw new Error("認証されていません");
+
+  const examDates: Record<string, string> = {};
+  for (const [key, raw] of formData.entries()) {
+    if (!key.startsWith("exam:")) continue;
+    if (isDayKey(raw)) examDates[key.slice(5)] = raw;
+  }
+
+  const { error } = await supabase.from("study_settings").upsert(
+    { user_id: user.id, tag_exam_dates: examDates, updated_at: new Date().toISOString() },
+    { onConflict: "user_id" },
+  );
+  if (error) redirect(`/settings?error=${encodeURIComponent(tableHint(error.message))}`);
+
+  revalidatePath("/settings");
+  revalidatePath("/");
+
+  const count = Object.keys(examDates).length;
+  redirect(
+    `/settings?saved=${encodeURIComponent(
+      count > 0
+        ? `試験日を保存しました(${count}科目)。次に評価したときから、試験前日までに復習が来るよう調整されます。`
+        : "試験日をすべて外しました。",
+    )}`,
+  );
 }

@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { DEFAULT_SETTINGS, type FsrsSettings } from "@/lib/fsrs";
+import { dayKeyDiff, isDayKey, todayKey } from "@/lib/date";
 
 export interface UserSettingsRow {
   request_retention: number;
@@ -8,6 +9,27 @@ export interface UserSettingsRow {
   optimized_review_count: number | null;
   /** 科目ごとの目標保持率。{"E資格": 0.95} の形。未設定の科目は全体設定に従う */
   tag_retention: Record<string, number> | null;
+  /** 科目ごとの試験日。{"SPI": "2027-01-20"} の形。0005 のマイグレーション前は列が無い */
+  tag_exam_dates?: Record<string, string> | null;
+}
+
+/** 試験までこの日数を切ったら、その科目の目標保持率を引き上げる */
+export const EXAM_BOOST_DAYS = 30;
+/**
+ * 引き上げ後の目標保持率。試験まで23日として復習が回る回数を数えると、
+ * 0.90 と 0.95 はどちらも3回で差が出ず、0.97 で4回になる(settings/page.tsx の説明)。
+ * 0.99 は7回まで増え負担が大きいので、自動ではここまでにする。
+ */
+export const EXAM_BOOST_RETENTION = 0.97;
+
+/** その科目の、まだ来ていない試験日。無ければ null */
+export function upcomingExamDay(
+  row: UserSettingsRow | null,
+  tag: string | null | undefined,
+  today: string = todayKey(),
+): string | null {
+  const day = tag ? row?.tag_exam_dates?.[tag] : undefined;
+  return isDayKey(day) && day >= today ? day : null;
 }
 
 /**
@@ -25,15 +47,24 @@ export async function getUserSettings(tag?: string | null): Promise<FsrsSettings
  * 読み込み済みの設定行から、その科目の設定を組み立てる。
  * 一覧で項目ごとに getUserSettings を呼ぶと、そのたびにDBへ問い合わせてしまうため。
  */
-export function settingsForTag(row: UserSettingsRow | null, tag?: string | null): FsrsSettings {
+export function settingsForTag(
+  row: UserSettingsRow | null,
+  tag?: string | null,
+  today: string = todayKey(),
+): FsrsSettings {
   if (!row) return DEFAULT_SETTINGS;
 
   const perTag = tag ? row.tag_retention?.[tag] : undefined;
+  let requestRetention = typeof perTag === "number" ? perTag : row.request_retention;
 
-  return {
-    requestRetention: typeof perTag === "number" ? perTag : row.request_retention,
-    params: row.fsrs_params,
-  };
+  // 試験日が近い科目は、自動で目標保持率を上げる(手動でもっと高くしていればそちら)。
+  // あわせて examDay を渡し、試験の前日までに必ず1回復習が来るようにする(lib/fsrs.ts)
+  const examDay = upcomingExamDay(row, tag, today);
+  if (examDay && dayKeyDiff(today, examDay) <= EXAM_BOOST_DAYS) {
+    requestRetention = Math.max(requestRetention, EXAM_BOOST_RETENTION);
+  }
+
+  return { requestRetention, params: row.fsrs_params, examDay };
 }
 
 /** 設定行そのもの(最適化の実行履歴も含む)。未設定なら null */

@@ -1,4 +1,4 @@
-import { getUserSettingsRow } from "@/lib/settings";
+import { EXAM_BOOST_DAYS, EXAM_BOOST_RETENTION, getUserSettingsRow } from "@/lib/settings";
 import { getTrainableItemCount, getTags } from "@/lib/queries";
 import { buildScheduler, DEFAULT_SETTINGS } from "@/lib/fsrs";
 import { MIN_TRAINABLE_ITEMS } from "@/lib/optimizer";
@@ -7,6 +7,7 @@ import { ThemePicker } from "./ThemePicker";
 import {
   saveRetention,
   saveTagRetention,
+  saveExamDates,
   runOptimization,
   resetParameters,
   testOptimizer,
@@ -69,6 +70,7 @@ export default async function SettingsPage({
 
   const current = row?.request_retention ?? DEFAULT_SETTINGS.requestRetention;
   const tagRetention = row?.tag_retention ?? {};
+  const examDates = row?.tag_exam_dates ?? {};
   const ready = trainable >= MIN_TRAINABLE_ITEMS;
   const progress = Math.min(100, Math.round((trainable / MIN_TRAINABLE_ITEMS) * 100));
   const optimized = Boolean(row?.fsrs_params);
@@ -152,7 +154,8 @@ export default async function SettingsPage({
           <p className="mt-2 rounded-md bg-ink-50 px-3 py-2 text-xs text-ink-600 dark:bg-ink-900 dark:text-ink-300">
             <span className="font-medium">数週間先の試験に向けて詰めるなら 0.97 以上。</span>
             試験まで23日として復習が回る回数を計算すると、0.90 と 0.95 はどちらも3回で差が出ません。
-            0.97 で4回、0.99 で7回になります。試験が終わったら戻すか、科目ごと停止してください。
+            0.97 で4回、0.99 で7回になります。下の「試験日」を入れておけば、試験の
+            {EXAM_BOOST_DAYS}日前から自動で 0.97 以上になります。試験が終わったら科目ごと停止してください。
           </p>
 
           <form action={saveTagRetention} className="mt-4">
@@ -178,6 +181,45 @@ export default async function SettingsPage({
                 </li>
               ))}
             </ul>
+
+            <button
+              type="submit"
+              className="mt-3 rounded-md bg-ink-900 px-4 py-2 text-sm font-medium text-white hover:bg-ink-700 dark:bg-ink-50 dark:text-ink-900 dark:hover:bg-ink-300"
+            >
+              保存
+            </button>
+          </form>
+        </section>
+      )}
+
+      {/* ---------- 試験日 ---------- */}
+      {tags.length > 0 && (
+        <section className="mb-8 rounded-lg border border-ink-200 bg-white p-4 dark:border-ink-800 dark:bg-ink-950">
+          <h2 className="font-hand text-base text-ink-900 dark:text-ink-50">試験日</h2>
+          <p className="mt-1 text-xs text-ink-500 dark:text-ink-400">
+            試験日を入れた科目は、{EXAM_BOOST_DAYS}日前から目標保持率を自動で{" "}
+            {EXAM_BOOST_RETENTION} 以上に上げ、次回の復習が試験日を越えるときは前日に寄せます。
+            どの問題も試験の前日までに一度は見直せます。
+          </p>
+
+          <form action={saveExamDates} className="mt-4">
+            <ul className="divide-y divide-ink-100 dark:divide-ink-900">
+              {tags.map((t) => (
+                <li key={t} className="flex items-center justify-between gap-3 py-2">
+                  <span className="min-w-0 flex-1 truncate text-sm text-ink-800 dark:text-ink-200">
+                    {t}
+                  </span>
+                  <input
+                    type="date"
+                    name={`exam:${t}`}
+                    defaultValue={examDates[t] ?? ""}
+                    aria-label={`${t} の試験日`}
+                    className="shrink-0 rounded-md border border-ink-300 px-2 py-1 text-sm dark:border-ink-700 dark:bg-ink-900"
+                  />
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 text-xs text-ink-400">空にすると試験日なしに戻ります。</p>
 
             <button
               type="submit"
