@@ -3,8 +3,7 @@ import { notFound } from "next/navigation";
 import { getItemDetail } from "@/lib/queries";
 import { updateItem, resumeItem } from "@/app/items/actions";
 import { ReviewButtons } from "@/app/reviews/ReviewButtons";
-import { RATING_LABEL, describeInterval, ratingOption, previewLabels } from "@/lib/ratings";
-import { getUserSettings } from "@/lib/settings";
+import { RATING_LABEL, describeInterval, ratingOption } from "@/lib/ratings";
 import { toDayKey } from "@/lib/date";
 import { undoReview } from "@/app/reviews/actions";
 import { createClient } from "@/lib/supabase/server";
@@ -36,11 +35,6 @@ export default async function ItemDetailPage({
 
   // いちばん新しい記録だけ取り消せる(古い記録を消すと後の評価と辻褄が合わなくなる)
   const undoable = logs[0] ? await checkUndoable(await createClient(), logs[0].id) : null;
-
-  // 評価ボタンの下に出す次回の目安
-  const previews = item.review_states
-    ? previewLabels(item.review_states, await getUserSettings(item.tag))
-    : undefined;
 
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
@@ -149,10 +143,7 @@ export default async function ItemDetailPage({
               <p className="mb-2 text-sm font-medium text-ink-700 dark:text-ink-300">
                 今すぐ復習を記録する
               </p>
-              <ReviewButtons
-                itemId={item.id}
-                previews={previews}
-              />
+              <ReviewButtons itemId={item.id} />
             </>
           )}
         </div>

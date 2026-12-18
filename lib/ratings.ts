@@ -1,6 +1,5 @@
 import { Rating, type Grade } from "ts-fsrs";
 import { toDayKey, dayKeyDiff } from "@/lib/date";
-import { previewNextDues, type FsrsSettings, type ReviewStateRow } from "@/lib/fsrs";
 
 /**
  * 評価ボタンの定義。FSRSの4段階(Again/Hard/Good/Easy)は
@@ -62,13 +61,13 @@ export const RATING_OPTIONS: {
  * touch-manipulation はスマホでのダブルタップ判定待ちをなくす。
  */
 export const RATING_BUTTON_BASE =
-  "flex flex-col items-center justify-center gap-0.5 rounded-md border px-1 pb-2 pt-1.5 " +
+  "flex min-h-[4.5rem] flex-col items-center justify-center gap-1 rounded-md border px-1 py-2 " +
   "touch-manipulation transition-[transform,background-color,border-color] duration-75 " +
   "active:scale-95 disabled:cursor-not-allowed";
 
 /** 押す前のボタンの面 */
 export const RATING_BUTTON_IDLE =
-  "border-ink-200 bg-white hover:border-ink-400 dark:border-ink-700 dark:bg-ink-900 dark:hover:border-ink-500";
+  "border-ink-300 bg-white hover:border-ink-500 dark:border-ink-600 dark:bg-ink-900 dark:hover:border-ink-400";
 
 /** 採点記号の文字 */
 export const RATING_MARK_TEXT = "font-hand text-[1.75rem] leading-none font-semibold";
@@ -112,28 +111,4 @@ export function describeOverdue(due: Date, from: Date = new Date()): string | nu
   return days > 0 ? `${days}日遅れ` : null;
 }
 
-/**
- * 評価ボタンの下に出す、短い次回の目安。「明日」「12日後」「約3か月後」「約1.5年後」。
- * 長い間隔を日数のまま出すと「586日後」のように実感が湧かないので、まとめて丸める。
- */
-export function describeIntervalShort(due: Date, from: Date = new Date()): string {
-  const days = dayKeyDiff(toDayKey(from), toDayKey(due));
-  if (days <= 0) return "今日";
-  if (days === 1) return "明日";
-  if (days <= 45) return `${days}日後`;
-  if (days < 365) return `約${Math.round(days / 30)}か月後`;
-  const years = Math.round((days / 365) * 10) / 10;
-  return `約${years}年後`;
-}
 
-/** 4つの評価それぞれの次回の目安(評価 1〜4 → 「3日後」など)。サーバーで計算して評価ボタンに渡す */
-export function previewLabels(
-  row: ReviewStateRow,
-  settings: FsrsSettings,
-  now: Date = new Date(),
-): Record<number, string> {
-  const dues = previewNextDues(row, now, settings);
-  return Object.fromEntries(
-    Object.entries(dues).map(([grade, due]) => [grade, describeIntervalShort(due, now)]),
-  );
-}
