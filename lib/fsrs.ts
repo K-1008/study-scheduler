@@ -1,4 +1,14 @@
-import { fsrs, createEmptyCard, type Card, type Grade, type FSRS } from "ts-fsrs";
+import {
+  fsrs,
+  createEmptyCard,
+  computeDecayFactor,
+  default_w,
+  forgetting_curve,
+  Rating,
+  type Card,
+  type Grade,
+  type FSRS,
+} from "ts-fsrs";
 
 export type { Grade };
 export { Rating, State, default_w } from "ts-fsrs";
@@ -89,4 +99,67 @@ export function scheduleNext(
   const card = rowToCard(row);
   const { card: nextCard } = buildScheduler(settings).next(card, now, rating);
   return { nextRow: cardToRow(nextCard) };
+}
+
+/**
+ * 4つの評価それぞれで次回がいつになるかを試算する(保存はしない)。
+ * 評価ボタンの下に「3日後」と出すため。押す前に結果が分かると、言葉で迷いにくい。
+ */
+export function previewNextDues(
+  row: ReviewStateRow,
+  now: Date = new Date(),
+  settings: FsrsSettings = DEFAULT_SETTINGS,
+): Record<Grade, Date> {
+  const scheduler = buildScheduler(settings);
+  const card = rowToCard(row);
+  const grades = [Rating.Again, Rating.Hard, Rating.Good, Rating.Easy] as const;
+  return Object.fromEntries(
+    grades.map((g) => [g, scheduler.next(card, now, g).card.due]),
+  ) as Record<Grade, Date>;
+}
+
+// ============================================================
+// 忘却曲線(記録の画面のグラフ用)
+// ============================================================
+
+export interface ForgettingCurves {
+  /** 横軸の経過日数 */
+  days: number[];
+  /** 最初に付けた評価(1〜4)ごとの、各日の想起確率(0〜1) */
+  byGrade: { grade: Grade; values: number[]; daysToTarget: number }[];
+  /** 比較用: 標準パラメータで「解けた」を付けた場合。個人最適化していなければ null */
+  standardGood: { values: number[]; daysToTarget: number } | null;
+}
+
+/**
+ * 初めて解いた問題を、その後どれくらいの確率で思い出せるかの曲線。
+ *
+ * FSRS の忘却曲線は R(t) = (1 + factor × t / S)^decay。初回の安定度 S は
+ * 最初に付けた評価で決まり(パラメータの w[0]〜w[3])、曲がり方は w[20] で決まる。
+ * 個人最適化するとこの5つが自分の履歴に合わせて変わるので、曲線も変わる。
+ * daysToTarget は目標保持率まで下がる日数で、最初の復習日にあたる。
+ */
+export function forgettingCurves(settings: FsrsSettings, maxDays = 30): ForgettingCurves {
+  const days = Array.from({ length: maxDays * 2 + 1 }, (_, i) => i / 2);
+  const curvesFor = (w: readonly number[]) => {
+    const { decay, factor } = computeDecayFactor(w);
+    const toTarget = (s: number) =>
+      (s / factor) * (Math.pow(settings.requestRetention, 1 / decay) - 1);
+    return ([Rating.Again, Rating.Hard, Rating.Good, Rating.Easy] as const).map((grade) => {
+      const s = w[grade - 1];
+      return {
+        grade: grade as Grade,
+        values: days.map((t) => forgetting_curve(w, t, s)),
+        daysToTarget: toTarget(s),
+      };
+    });
+  };
+
+  const byGrade = curvesFor(settings.params ?? default_w);
+  const standard = settings.params ? curvesFor(default_w)[2] : null;
+  return {
+    days,
+    byGrade,
+    standardGood: standard && { values: standard.values, daysToTarget: standard.daysToTarget },
+  };
 }

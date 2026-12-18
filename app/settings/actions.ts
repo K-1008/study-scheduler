@@ -6,11 +6,8 @@ import { createClient } from "@/lib/supabase/server";
 import { optimizeParameters, MIN_TRAINABLE_ITEMS, type RawLog } from "@/lib/optimizer";
 
 function tableHint(message: string) {
-  if (message.includes("tag_retention")) {
-    return "tag_retention 列がまだありません。supabase/migrations/0003_tag_retention.sql を Supabase の SQL Editor で実行してください(1行だけです)。";
-  }
-  return message.includes("user_settings")
-    ? "user_settings テーブルがまだ作られていません。supabase/migrations/0002_user_settings.sql を Supabase の SQL Editor で実行してください。"
+  return message.includes("study_settings")
+    ? "study_settings テーブルがまだ作られていません。supabase/migrations/0004_shared_project.sql を Supabase の SQL Editor で実行してください。"
     : message;
 }
 
@@ -26,7 +23,7 @@ export async function saveRetention(formData: FormData) {
     redirect(`/settings?error=${encodeURIComponent("保持率は0.71〜0.99の範囲で指定してください")}`);
   }
 
-  const { error } = await supabase.from("user_settings").upsert(
+  const { error } = await supabase.from("study_settings").upsert(
     { user_id: user.id, request_retention: value, updated_at: new Date().toISOString() },
     { onConflict: "user_id" },
   );
@@ -64,7 +61,7 @@ export async function saveTagRetention(formData: FormData) {
     tagRetention[tag] = value;
   }
 
-  const { error } = await supabase.from("user_settings").upsert(
+  const { error } = await supabase.from("study_settings").upsert(
     { user_id: user.id, tag_retention: tagRetention, updated_at: new Date().toISOString() },
     { onConflict: "user_id" },
   );
@@ -91,7 +88,7 @@ export async function runOptimization() {
   if (!user) throw new Error("認証されていません");
 
   const { data, error } = await supabase
-    .from("review_logs")
+    .from("study_review_logs")
     .select("item_id, rating, reviewed_at")
     .order("reviewed_at", { ascending: true });
   if (error) redirect(`/settings?error=${encodeURIComponent(error.message)}`);
@@ -109,7 +106,7 @@ export async function runOptimization() {
     );
   }
 
-  const { error: saveError } = await supabase.from("user_settings").upsert(
+  const { error: saveError } = await supabase.from("study_settings").upsert(
     {
       user_id: user.id,
       fsrs_params: result.params,
@@ -183,7 +180,7 @@ export async function resetParameters() {
   } = await supabase.auth.getUser();
   if (!user) throw new Error("認証されていません");
 
-  const { error } = await supabase.from("user_settings").upsert(
+  const { error } = await supabase.from("study_settings").upsert(
     {
       user_id: user.id,
       fsrs_params: null,

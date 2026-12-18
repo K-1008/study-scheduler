@@ -51,9 +51,10 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // manifest とアイコンを除外しないと、ブラウザがそれらを取りに来たときに
-  // /login へリダイレクトされ、「ホーム画面に追加」が機能しなくなる。
+  // manifest・アイコン・起動画面・Service Worker を除外しないと、ブラウザがそれらを
+  // 取りに来たときに /login へリダイレクトされ、「ホーム画面に追加」や
+  // 前回の画面をすぐ出す仕組みが動かなくなる。
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|manifest\\.webmanifest|icon$|apple-icon$|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|manifest\\.webmanifest|sw\\.js$|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
   ],
 };

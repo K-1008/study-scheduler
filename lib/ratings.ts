@@ -1,46 +1,56 @@
 import { Rating, type Grade } from "ts-fsrs";
 import { toDayKey, dayKeyDiff } from "@/lib/date";
+import { previewNextDues, type FsrsSettings, type ReviewStateRow } from "@/lib/fsrs";
 
 /**
  * 評価ボタンの定義。FSRSの4段階(Again/Hard/Good/Easy)は
  * アルゴリズムの前提なので減らさず、表示だけ日本語にする。
+ *
+ * ボタンには答案の採点記号(× △ ○ ◎)を大きく出す。色は globals.css の
+ * --color-mark-* で、明るいとき・暗いときそれぞれに合わせてある。
  */
 export const RATING_OPTIONS: {
   grade: Grade;
   label: string;
+  /** 採点記号 */
+  mark: string;
   hint: string;
-  /** 通常時の配色 */
-  className: string;
-  /** 押している最中・押した直後の配色。押した手応えを出すため一段濃くする */
-  activeClassName: string;
+  /** 記号の色(押す前) */
+  markClassName: string;
+  /** 押したときに塗る色 */
+  fillClassName: string;
 }[] = [
   {
     grade: Rating.Again,
-    label: "できない",
-    hint: "解けなかった",
-    className: "bg-red-600 hover:bg-red-500 active:bg-red-800",
-    activeClassName: "bg-red-800",
+    label: "解けない",
+    mark: "×",
+    hint: "解けなかった・答えを見た",
+    markClassName: "text-mark-again",
+    fillClassName: "bg-mark-again border-mark-again",
   },
   {
     grade: Rating.Hard,
-    label: "苦戦",
-    hint: "解けたが時間がかかった",
-    className: "bg-orange-500 hover:bg-orange-400 active:bg-orange-700",
-    activeClassName: "bg-orange-700",
+    label: "ギリギリ",
+    mark: "△",
+    hint: "解けたが、時間がかかった・迷った",
+    markClassName: "text-mark-hard",
+    fillClassName: "bg-mark-hard border-mark-hard",
   },
   {
     grade: Rating.Good,
-    label: "できた",
-    hint: "問題なく解けた",
-    className: "bg-green-600 hover:bg-green-500 active:bg-green-800",
-    activeClassName: "bg-green-800",
+    label: "解けた",
+    mark: "○",
+    hint: "ふつうに解けた",
+    markClassName: "text-mark-good",
+    fillClassName: "bg-mark-good border-mark-good",
   },
   {
     grade: Rating.Easy,
-    label: "簡単",
-    hint: "余裕で解けた",
-    className: "bg-blue-600 hover:bg-blue-500 active:bg-blue-800",
-    activeClassName: "bg-blue-800",
+    label: "余裕",
+    mark: "◎",
+    hint: "すぐに楽に解けた(間隔が大きく延びる)",
+    markClassName: "text-mark-easy",
+    fillClassName: "bg-mark-easy border-mark-easy",
   },
 ];
 
@@ -52,14 +62,26 @@ export const RATING_OPTIONS: {
  * touch-manipulation はスマホでのダブルタップ判定待ちをなくす。
  */
 export const RATING_BUTTON_BASE =
-  "rounded-md px-2 py-3 text-sm font-medium text-white touch-manipulation " +
-  "transition-[transform,background-color] duration-75 active:scale-95 " +
-  "disabled:cursor-not-allowed";
+  "flex flex-col items-center justify-center gap-0.5 rounded-md border px-1 pb-2 pt-1.5 " +
+  "touch-manipulation transition-[transform,background-color,border-color] duration-75 " +
+  "active:scale-95 disabled:cursor-not-allowed";
+
+/** 押す前のボタンの面 */
+export const RATING_BUTTON_IDLE =
+  "border-ink-200 bg-white hover:border-ink-400 dark:border-ink-700 dark:bg-ink-900 dark:hover:border-ink-500";
+
+/** 採点記号の文字 */
+export const RATING_MARK_TEXT = "font-hand text-[1.75rem] leading-none font-semibold";
 
 /** 履歴表示用: 1〜4 → ラベル */
 export const RATING_LABEL: Record<number, string> = Object.fromEntries(
   RATING_OPTIONS.map((o) => [o.grade, o.label]),
 );
+
+/** 1〜4 → 評価の定義(記号と色を出すため) */
+export function ratingOption(grade: number) {
+  return RATING_OPTIONS.find((o) => o.grade === grade) ?? null;
+}
 
 /** 1〜4 の範囲に収まっていれば Grade として返す */
 export function parseGrade(value: unknown): Grade | null {
@@ -88,4 +110,30 @@ export function describeInterval(due: Date, from: Date = new Date()): string {
 export function describeOverdue(due: Date, from: Date = new Date()): string | null {
   const days = dayKeyDiff(toDayKey(due), toDayKey(from));
   return days > 0 ? `${days}日遅れ` : null;
+}
+
+/**
+ * 評価ボタンの下に出す、短い次回の目安。「明日」「12日後」「約3か月後」「約1.5年後」。
+ * 長い間隔を日数のまま出すと「586日後」のように実感が湧かないので、まとめて丸める。
+ */
+export function describeIntervalShort(due: Date, from: Date = new Date()): string {
+  const days = dayKeyDiff(toDayKey(from), toDayKey(due));
+  if (days <= 0) return "今日";
+  if (days === 1) return "明日";
+  if (days <= 45) return `${days}日後`;
+  if (days < 365) return `約${Math.round(days / 30)}か月後`;
+  const years = Math.round((days / 365) * 10) / 10;
+  return `約${years}年後`;
+}
+
+/** 4つの評価それぞれの次回の目安(評価 1〜4 → 「3日後」など)。サーバーで計算して評価ボタンに渡す */
+export function previewLabels(
+  row: ReviewStateRow,
+  settings: FsrsSettings,
+  now: Date = new Date(),
+): Record<number, string> {
+  const dues = previewNextDues(row, now, settings);
+  return Object.fromEntries(
+    Object.entries(dues).map(([grade, due]) => [grade, describeIntervalShort(due, now)]),
+  );
 }

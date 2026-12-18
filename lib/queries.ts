@@ -4,7 +4,7 @@ import { toDayKey, todayKey, shiftDayKey, isDueBy } from "@/lib/date";
 import { countTrainableItems, type RawLog } from "@/lib/optimizer";
 
 const ITEM_SELECT =
-  "id, title, tag, is_archived, created_at, review_states(due, state, stability, difficulty, reps, lapses), review_logs(count)";
+  "id, title, tag, is_archived, created_at, review_states:study_review_states(due, state, stability, difficulty, elapsed_days, scheduled_days, learning_steps, reps, lapses, last_review), review_logs:study_review_logs(count)";
 
 /**
  * 停止していない項目を、FSRSの現在状態と復習履歴の件数付きで取得する。
@@ -19,7 +19,7 @@ const ITEM_SELECT =
 export async function getActiveItems(): Promise<ItemWithReviewState[]> {
   const supabase = await createClient();
   const { data, error } = await supabase
-    .from("items")
+    .from("study_items")
     .select(ITEM_SELECT)
     .eq("is_archived", false)
     .order("created_at", { ascending: false });
@@ -32,7 +32,7 @@ export async function getActiveItems(): Promise<ItemWithReviewState[]> {
 export async function getSuspendedItems(): Promise<ItemWithReviewState[]> {
   const supabase = await createClient();
   const { data, error } = await supabase
-    .from("items")
+    .from("study_items")
     .select(ITEM_SELECT)
     .eq("is_archived", true)
     .order("created_at", { ascending: false });
@@ -91,14 +91,14 @@ export async function getItemDetail(itemId: string) {
   const supabase = await createClient();
 
   const { data: item, error: itemError } = await supabase
-    .from("items")
+    .from("study_items")
     .select(ITEM_SELECT)
     .eq("id", itemId)
     .single();
   if (itemError) throw new Error(itemError.message);
 
   const { data: logs, error: logsError } = await supabase
-    .from("review_logs")
+    .from("study_review_logs")
     .select("id, rating, reviewed_at, stability_after, difficulty_after, scheduled_days")
     .eq("item_id", itemId)
     .order("reviewed_at", { ascending: false });
@@ -155,7 +155,7 @@ export async function getCalendarSchedule(): Promise<Map<string, CalendarDay>> {
 export async function getTrainableItemCount(): Promise<number> {
   const supabase = await createClient();
   const { data, error } = await supabase
-    .from("review_logs")
+    .from("study_review_logs")
     .select("item_id, rating, reviewed_at")
     .order("reviewed_at", { ascending: true });
   if (error) return 0;
@@ -183,7 +183,7 @@ export async function getStats(): Promise<Stats> {
   const items = await getActiveItems();
 
   const { data: logs, error } = await supabase
-    .from("review_logs")
+    .from("study_review_logs")
     .select("rating, reviewed_at")
     .order("reviewed_at", { ascending: false });
   if (error) throw new Error(error.message);

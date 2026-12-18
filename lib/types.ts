@@ -11,8 +11,12 @@ export interface ReviewStateFields {
   state: number;
   stability: number;
   difficulty: number;
+  elapsed_days: number;
+  scheduled_days: number;
+  learning_steps: number;
   reps: number;
   lapses: number;
+  last_review: string | null;
 }
 
 export interface ItemWithReviewState extends Item {

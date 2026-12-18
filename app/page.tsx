@@ -5,16 +5,42 @@ import { AddSolvedForm } from "@/app/AddSolvedForm";
 import { ItemRow } from "@/app/ItemRow";
 import { ReviewCard } from "@/app/ReviewCard";
 import { reviewCountOf } from "@/lib/types";
-import { describeOverdue } from "@/lib/ratings";
+import { describeOverdue, previewLabels } from "@/lib/ratings";
+import { getUserSettingsRow, settingsForTag } from "@/lib/settings";
+import type { ItemWithReviewState } from "@/lib/types";
 
 /** 期限切れが溜まっても圧迫感が出ないよう、最初はこの件数だけ見せる */
 const OVERDUE_PREVIEW = 5;
 
+/** 区切りの見出し。件数は教科書体で大きく出し、ひと目で量が分かるようにする */
+function SectionHeading({
+  title,
+  count,
+  tone,
+  note,
+}: {
+  title: string;
+  count: number;
+  tone: "ink" | "shu";
+  note?: string;
+}) {
+  const color =
+    tone === "shu" ? "text-shu-700 dark:text-shu-300" : "text-ink-900 dark:text-ink-50";
+  return (
+    <h2 className={`mb-3 flex items-baseline gap-2 ${color}`}>
+      <span className="font-hand text-lg">{title}</span>
+      <span className="font-hand text-2xl leading-none tabular-nums">{count}</span>
+      <span className="text-xs">件</span>
+      {note && <span className="ml-1 text-xs text-ink-500 dark:text-ink-400">{note}</span>}
+    </h2>
+  );
+}
+
 function Notice({ text, tone }: { text: string; tone: "ok" | "error" }) {
   const cls =
     tone === "ok"
-      ? "bg-green-50 text-green-800 dark:bg-green-950 dark:text-green-200"
-      : "bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-200";
+      ? "bg-white text-mark-good ring-1 ring-ink-200 dark:bg-ink-900 dark:ring-ink-700"
+      : "bg-shu-50 text-shu-800 dark:bg-shu-950/60 dark:text-shu-200";
   return <p className={`mb-4 rounded-md px-3 py-2 text-sm ${cls}`}>{text}</p>;
 }
 
@@ -24,12 +50,18 @@ export default async function HomePage({
   searchParams: Promise<{ tag?: string; added?: string; error?: string }>;
 }) {
   const { tag, added, error } = await searchParams;
-  const [due, allItems, tags, suspended] = await Promise.all([
+  const [due, allItems, tags, suspended, settingsRow] = await Promise.all([
     getDueBuckets(tag),
     getActiveItems(),
     getTags(),
     getSuspendedItems(),
+    getUserSettingsRow(),
   ]);
+
+  // 評価ボタンの下に出す次回の目安。科目ごとの目標保持率も反映する
+  const now = new Date();
+  const previewsOf = (item: ItemWithReviewState) =>
+    previewLabels(item.review_states!, settingsForTag(settingsRow, item.tag), now);
 
   const overduePreview = due.overdue.slice(0, OVERDUE_PREVIEW);
   const overdueRest = due.overdue.slice(OVERDUE_PREVIEW);
@@ -63,18 +95,20 @@ export default async function HomePage({
       {/* ---------- 期限切れ ---------- */}
       {due.overdue.length > 0 && (
         <section className="mb-8">
-          <h2 className="mb-3 flex items-baseline gap-2 text-sm font-semibold text-amber-800 dark:text-amber-300">
-            期限切れ
-            <span className="text-xs font-normal text-amber-700/80 dark:text-amber-400/80">
-              {due.overdue.length} 件
-            </span>
-          </h2>
+          <SectionHeading
+            title="期限切れ"
+            count={due.overdue.length}
+            tone="shu"
+            note="忘れかけているので先に"
+          />
 
           <ul className="space-y-3">
             {overduePreview.map((item) => (
               <ReviewCard
                 key={item.id}
                 item={item}
+                previews={previewsOf(item)}
+                overdue
                 overdueLabel={describeOverdue(new Date(item.review_states!.due))}
               />
             ))}
@@ -82,7 +116,7 @@ export default async function HomePage({
 
           {overdueRest.length > 0 && (
             <details className="mt-3">
-              <summary className="cursor-pointer text-xs text-amber-800 hover:underline dark:text-amber-300">
+              <summary className="cursor-pointer text-xs text-shu-800 hover:underline dark:text-shu-300">
                 さらに {overdueRest.length} 件を表示
               </summary>
               <ul className="mt-3 space-y-3">
@@ -90,6 +124,8 @@ export default async function HomePage({
                   <ReviewCard
                     key={item.id}
                     item={item}
+                    previews={previewsOf(item)}
+                    overdue
                     overdueLabel={describeOverdue(new Date(item.review_states!.due))}
                   />
                 ))}
@@ -101,15 +137,10 @@ export default async function HomePage({
 
       {/* ---------- 今日の復習 ---------- */}
       <section className="mb-8">
-        <h2 className="mb-3 flex items-baseline gap-2 text-sm font-semibold text-zinc-800 dark:text-zinc-200">
-          今日の復習
-          <span className="text-xs font-normal text-zinc-500 dark:text-zinc-400">
-            {due.today.length} 件
-          </span>
-        </h2>
+        <SectionHeading title="今日の復習" count={due.today.length} tone="ink" />
 
         {due.today.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-zinc-300 p-6 text-center text-sm text-zinc-500 dark:border-zinc-700 dark:text-zinc-400">
+          <p className="rounded-lg border border-dashed border-ink-300 p-6 text-center text-sm text-ink-600 dark:border-ink-700 dark:text-ink-300">
             {tag
               ? `「${tag}」で今日が期日の項目はありません。`
               : due.overdue.length > 0
@@ -119,37 +150,37 @@ export default async function HomePage({
         ) : (
           <ul className="space-y-3">
             {due.today.map((item) => (
-              <ReviewCard key={item.id} item={item} />
+              <ReviewCard key={item.id} item={item} previews={previewsOf(item)} />
             ))}
           </ul>
         )}
       </section>
 
       {/* ---------- 登録済みの全項目 ---------- */}
-      <details className="rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
-        <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-zinc-800 hover:bg-zinc-50 dark:text-zinc-200 dark:hover:bg-zinc-900">
+      <details className="rounded-lg border border-ink-200 bg-white dark:border-ink-800 dark:bg-ink-950">
+        <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-ink-800 hover:bg-ink-50 dark:text-ink-200 dark:hover:bg-ink-900">
           すべての項目
-          <span className="ml-2 text-xs font-normal text-zinc-500 dark:text-zinc-400">
+          <span className="ml-2 text-xs font-normal text-ink-500 dark:text-ink-400">
             {scheduled.length} 件
           </span>
         </summary>
 
         {/* 科目で絞り込んでいるときだけ、まとめて停止できるようにする */}
         {tag && scheduled.length > 0 && (
-          <div className="border-t border-zinc-100 px-4 py-3 dark:border-zinc-900">
+          <div className="border-t border-ink-100 px-4 py-3 dark:border-ink-900">
             <TagBulkButton tag={tag} count={scheduled.length} action="suspend" />
-            <p className="mt-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+            <p className="mt-1.5 text-xs text-ink-500 dark:text-ink-400">
               試験が終わった科目をまとめて復習から外します。履歴は残ります。
             </p>
           </div>
         )}
 
         {scheduled.length === 0 ? (
-          <p className="px-4 py-6 text-center text-sm text-zinc-500 dark:text-zinc-400">
+          <p className="px-4 py-6 text-center text-sm text-ink-500 dark:text-ink-400">
             {tag ? `「${tag}」の項目はありません。` : "まだ項目がありません。"}
           </p>
         ) : (
-          <ul className="divide-y divide-zinc-100 border-t border-zinc-100 dark:divide-zinc-900 dark:border-zinc-900">
+          <ul className="divide-y divide-ink-100 border-t border-ink-100 dark:divide-ink-900 dark:border-ink-900">
             {scheduled.map((item) => (
               <ItemRow
                 key={item.id}
@@ -169,23 +200,23 @@ export default async function HomePage({
 
       {/* ---------- 停止中 ---------- */}
       {suspended.length > 0 && (
-        <details className="mt-4 rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
-          <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-zinc-600 hover:bg-zinc-50 dark:text-zinc-400 dark:hover:bg-zinc-900">
+        <details className="mt-4 rounded-lg border border-ink-200 bg-white dark:border-ink-800 dark:bg-ink-950">
+          <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-ink-600 hover:bg-ink-50 dark:text-ink-400 dark:hover:bg-ink-900">
             停止中
-            <span className="ml-2 text-xs font-normal text-zinc-500 dark:text-zinc-400">
+            <span className="ml-2 text-xs font-normal text-ink-500 dark:text-ink-400">
               {suspended.length} 件
             </span>
           </summary>
 
           {suspendedTags.length > 0 && (
-            <div className="flex flex-wrap gap-2 border-t border-zinc-100 px-4 py-3 dark:border-zinc-900">
+            <div className="flex flex-wrap gap-2 border-t border-ink-100 px-4 py-3 dark:border-ink-900">
               {suspendedTags.map(({ name, count }) => (
                 <TagBulkButton key={name} tag={name} count={count} action="resume" />
               ))}
             </div>
           )}
 
-          <ul className="divide-y divide-zinc-100 border-t border-zinc-100 dark:divide-zinc-900 dark:border-zinc-900">
+          <ul className="divide-y divide-ink-100 border-t border-ink-100 dark:divide-ink-900 dark:border-ink-900">
             {suspended.map((item) => (
               <ItemRow
                 key={item.id}

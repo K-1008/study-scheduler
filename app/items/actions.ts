@@ -29,7 +29,7 @@ export async function addSolvedItem(formData: FormData) {
   if (!grade) redirect(`/?error=${encodeURIComponent("出来を選んでください")}`);
 
   const { data: item, error } = await supabase
-    .from("items")
+    .from("study_items")
     .insert({ user_id: user.id, title, tag: tag || null })
     .select("id")
     .single();
@@ -46,11 +46,11 @@ export async function addSolvedItem(formData: FormData) {
   const { nextRow } = scheduleNext(initialReviewState(now), grade, now, settings);
 
   const { error: stateError } = await supabase
-    .from("review_states")
+    .from("study_review_states")
     .insert({ item_id: item.id, user_id: user.id, ...nextRow });
   if (stateError) throw new Error(stateError.message);
 
-  const { error: logError } = await supabase.from("review_logs").insert({
+  const { error: logError } = await supabase.from("study_review_logs").insert({
     item_id: item.id,
     user_id: user.id,
     rating: grade,
@@ -86,14 +86,14 @@ export async function createItem(formData: FormData) {
   if (!title) redirect(`/?error=${encodeURIComponent("タイトルを入力してください")}`);
 
   const { data: item, error } = await supabase
-    .from("items")
+    .from("study_items")
     .insert({ user_id: user.id, title, tag: tag || null })
     .select("id")
     .single();
   if (error) throw new Error(error.message);
 
   const { error: stateError } = await supabase
-    .from("review_states")
+    .from("study_review_states")
     .insert({ item_id: item.id, user_id: user.id, ...initialReviewState() });
   if (stateError) throw new Error(stateError.message);
 
@@ -118,7 +118,7 @@ export async function updateItem(itemId: string, formData: FormData) {
   if (!title) throw new Error("タイトルは必須です");
 
   const { error } = await supabase
-    .from("items")
+    .from("study_items")
     .update({ title, tag: tag || null })
     .eq("id", itemId);
   if (error) throw new Error(error.message);
@@ -132,7 +132,7 @@ export async function updateItem(itemId: string, formData: FormData) {
   // 深夜が期日の項目では丸1日ずれていた。
   if (isDayKey(due)) {
     const { data: current } = await supabase
-      .from("review_states")
+      .from("study_review_states")
       .select("due")
       .eq("item_id", itemId)
       .maybeSingle();
@@ -140,7 +140,7 @@ export async function updateItem(itemId: string, formData: FormData) {
     const unchanged = current?.due && toDayKey(new Date(current.due)) === due;
     if (!unchanged) {
       const { error: dueError } = await supabase
-        .from("review_states")
+        .from("study_review_states")
         .update({ due: dayKeyToDate(due).toISOString(), updated_at: new Date().toISOString() })
         .eq("item_id", itemId);
       if (dueError) throw new Error(dueError.message);
@@ -161,7 +161,7 @@ export async function updateItem(itemId: string, formData: FormData) {
  */
 export async function deleteItem(itemId: string) {
   const supabase = await createClient();
-  const { error } = await supabase.from("items").delete().eq("id", itemId);
+  const { error } = await supabase.from("study_items").delete().eq("id", itemId);
   if (error) throw new Error(error.message);
 
   revalidatePath("/");
@@ -177,7 +177,7 @@ export async function deleteItem(itemId: string) {
 
 async function setSuspended(match: { itemId?: string; tag?: string }, suspended: boolean) {
   const supabase = await createClient();
-  const query = supabase.from("items").update({ is_archived: suspended });
+  const query = supabase.from("study_items").update({ is_archived: suspended });
 
   const { error } = match.itemId
     ? await query.eq("id", match.itemId)

@@ -50,22 +50,22 @@ export default async function CalendarPage({
       <div className="mb-4 flex items-center justify-between">
         <Link
           href={`/calendar?m=${shiftMonth(ym, -1)}`}
-          className="rounded-md border border-zinc-300 px-3 py-1 text-sm text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+          className="rounded-md border border-ink-300 px-3 py-1 text-sm text-ink-600 hover:bg-ink-100 dark:border-ink-700 dark:text-ink-300 dark:hover:bg-ink-800"
         >
           ← 前月
         </Link>
-        <h1 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">
+        <h1 className="font-hand text-xl text-ink-900 dark:text-ink-50">
           {year}年{month}月
         </h1>
         <Link
           href={`/calendar?m=${shiftMonth(ym, 1)}`}
-          className="rounded-md border border-zinc-300 px-3 py-1 text-sm text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+          className="rounded-md border border-ink-300 px-3 py-1 text-sm text-ink-600 hover:bg-ink-100 dark:border-ink-700 dark:text-ink-300 dark:hover:bg-ink-800"
         >
           翌月 →
         </Link>
       </div>
 
-      <p className="mb-4 text-sm text-zinc-500 dark:text-zinc-400">
+      <p className="mb-4 text-sm text-ink-500 dark:text-ink-400">
         この月の復習予定 {monthTotal} 件
         {ym !== today.slice(0, 7) && (
           <Link href="/calendar" className="ml-2 underline">
@@ -74,17 +74,17 @@ export default async function CalendarPage({
         )}
       </p>
 
-      <div className="overflow-hidden rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
-        <div className="grid grid-cols-7 border-b border-zinc-200 dark:border-zinc-800">
+      <div className="overflow-hidden rounded-lg border border-ink-200 bg-white dark:border-ink-800 dark:bg-ink-950">
+        <div className="grid grid-cols-7 border-b border-ink-200 dark:border-ink-800">
           {WEEKDAYS.map((w, i) => (
             <div
               key={w}
               className={`py-2 text-center text-xs font-medium ${
                 i === 0
-                  ? "text-red-600 dark:text-red-400"
+                  ? "text-shu-600 dark:text-shu-300"
                   : i === 6
-                    ? "text-blue-600 dark:text-blue-400"
-                    : "text-zinc-500 dark:text-zinc-400"
+                    ? "text-mark-easy"
+                    : "text-ink-500 dark:text-ink-400"
               }`}
             >
               {w}
@@ -95,7 +95,7 @@ export default async function CalendarPage({
         <div className="grid grid-cols-7">
           {cells.map((key, i) => {
             if (!key) {
-              return <div key={`empty-${i}`} className="min-h-16 border-zinc-100 dark:border-zinc-900" />;
+              return <div key={`empty-${i}`} className="min-h-16 border-ink-100 dark:border-ink-900" />;
             }
             const day = schedule.get(key);
             const isToday = key === today;
@@ -104,15 +104,15 @@ export default async function CalendarPage({
             return (
               <div
                 key={key}
-                className={`min-h-16 border-t border-l border-zinc-100 p-1 first:border-l-0 dark:border-zinc-900 ${
-                  isToday ? "bg-amber-50 dark:bg-amber-950/30" : ""
+                className={`min-h-16 border-t border-l border-ink-100 p-1 first:border-l-0 dark:border-ink-900 ${
+                  isToday ? "bg-shu-50 dark:bg-shu-950/30" : ""
                 }`}
               >
                 <div
                   className={`text-xs ${
                     isToday
-                      ? "font-bold text-amber-700 dark:text-amber-400"
-                      : "text-zinc-400 dark:text-zinc-500"
+                      ? "font-bold text-shu-700 dark:text-shu-400"
+                      : "text-ink-400 dark:text-ink-500"
                   }`}
                 >
                   {dayNum}
@@ -120,7 +120,7 @@ export default async function CalendarPage({
                 {day && (
                   <Link
                     href={isToday ? "/" : `/calendar/${key}`}
-                    className="mt-0.5 block rounded bg-blue-100 px-1 py-0.5 text-center text-xs font-medium text-blue-800 hover:bg-blue-200 dark:bg-blue-950 dark:text-blue-200 dark:hover:bg-blue-900"
+                    className="mt-0.5 block rounded-sm bg-ink-100 px-1 py-0.5 text-center font-hand text-sm text-ink-800 hover:bg-ink-200 dark:bg-ink-800 dark:text-ink-100 dark:hover:bg-ink-700"
                   >
                     {day.count}件
                   </Link>
@@ -131,7 +131,7 @@ export default async function CalendarPage({
         </div>
       </div>
 
-      <p className="mt-4 text-xs text-zinc-500 dark:text-zinc-400">
+      <p className="mt-4 text-xs text-ink-500 dark:text-ink-400">
         期日を過ぎた項目は今日にまとめて表示されます。件数をタップすると内訳が見られます。
       </p>
     </main>

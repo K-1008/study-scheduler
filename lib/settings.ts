@@ -18,7 +18,14 @@ export interface UserSettingsRow {
  * 未設定(またはタグなし)の場合は全体設定に従う。
  */
 export async function getUserSettings(tag?: string | null): Promise<FsrsSettings> {
-  const row = await getUserSettingsRow();
+  return settingsForTag(await getUserSettingsRow(), tag);
+}
+
+/**
+ * 読み込み済みの設定行から、その科目の設定を組み立てる。
+ * 一覧で項目ごとに getUserSettings を呼ぶと、そのたびにDBへ問い合わせてしまうため。
+ */
+export function settingsForTag(row: UserSettingsRow | null, tag?: string | null): FsrsSettings {
   if (!row) return DEFAULT_SETTINGS;
 
   const perTag = tag ? row.tag_retention?.[tag] : undefined;
@@ -35,7 +42,7 @@ export async function getUserSettingsRow(): Promise<UserSettingsRow | null> {
 
   // 列を列挙せず * にしている。マイグレーションを実行する前でも
   // 「列が無い」エラーで全設定が既定値に落ちるのを避けるため。
-  const { data, error } = await supabase.from("user_settings").select("*").maybeSingle();
+  const { data, error } = await supabase.from("study_settings").select("*").maybeSingle();
 
   // テーブル未作成でもアプリが落ちないようにする
   if (error) return null;
