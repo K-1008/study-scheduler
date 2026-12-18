@@ -17,6 +17,17 @@ declare
   d jsonb := $json$ここに手順1の結果を貼る$json$; -- (2)
   uid uuid;
 begin
+  -- 貼り付けた結果が "{...}" のように文字列として囲まれていたら、中身を取り出して読み直す
+  if jsonb_typeof(d) = 'string' then
+    d := (d #>> '{}')::jsonb;
+  end if;
+  if jsonb_typeof(d) <> 'object' or jsonb_typeof(d->'items') <> 'array' then
+    raise exception '貼り付けた内容が手順1の結果になっていません。先頭が {"items": で始まる1セル全体を貼ってください。いまの先頭: %', left(d::text, 60);
+  end if;
+  if jsonb_array_length(d->'items') = 0 then
+    raise exception '貼り付けた結果に項目が1件もありません。手順1を古いプロジェクト(K-1008''s Project)で実行したか確かめてください';
+  end if;
+
   select id into uid from auth.users where email = owner_email;
   if uid is null then
     raise exception 'アカウントが見つかりません: %(schedule-app にログインしているメールアドレスか確認してください)', owner_email;
