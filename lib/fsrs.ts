@@ -138,22 +138,6 @@ export function retrievabilityNow(
   return buildScheduler(settings).get_retrievability(rowToCard(row), now, false);
 }
 
-/**
- * 4つの評価それぞれで次回がいつになるかを試算する(保存はしない)。
- * 評価ボタンの下に「3日後」と出すため。押す前に結果が分かると、言葉で迷いにくい。
- */
-export function previewNextDues(
-  row: ReviewStateRow,
-  now: Date = new Date(),
-  settings: FsrsSettings = DEFAULT_SETTINGS,
-): Record<Grade, Date> {
-  const scheduler = buildScheduler(settings);
-  const card = rowToCard(row);
-  const grades = [Rating.Again, Rating.Hard, Rating.Good, Rating.Easy] as const;
-  return Object.fromEntries(
-    grades.map((g) => [g, fitBeforeExam(scheduler.next(card, now, g).card, now, settings.examDay).due]),
-  ) as Record<Grade, Date>;
-}
 
 // ============================================================
 // 忘却曲線(記録の画面のグラフ用)

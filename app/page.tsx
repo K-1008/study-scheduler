@@ -11,7 +11,7 @@ import { AddSolvedForm } from "@/app/AddSolvedForm";
 import { ItemRow } from "@/app/ItemRow";
 import { ReviewCard } from "@/app/ReviewCard";
 import { reviewCountOf } from "@/lib/types";
-import { describeOverdue, previewLabels } from "@/lib/ratings";
+import { describeOverdue } from "@/lib/ratings";
 import {
   EXAM_BOOST_DAYS,
   getUserSettingsRow,
@@ -22,7 +22,6 @@ import { retrievabilityNow } from "@/lib/fsrs";
 import { dayKeyDiff, formatDayKeyShort, todayKey } from "@/lib/date";
 import { getRecentUndoable } from "@/lib/undo";
 import { UndoBanner } from "@/app/UndoBanner";
-import type { ItemWithReviewState } from "@/lib/types";
 
 /** 期限切れが溜まっても圧迫感が出ないよう、最初はこの件数だけ見せる */
 const OVERDUE_PREVIEW = 5;
@@ -119,10 +118,7 @@ export default async function HomePage({
     getTodayDoneCount(tag),
   ]);
 
-  // 評価ボタンの下に出す次回の目安。科目ごとの目標保持率も反映する
   const now = new Date();
-  const previewsOf = (item: ItemWithReviewState) =>
-    previewLabels(item.review_states!, settingsForTag(settingsRow, item.tag), now);
 
   // 期限切れは「いま思い出せる確率」が低い順に並べる。期日の古さだけでなく、
   // 覚えの強さ(安定性)も効くので、忘れていそうなものから手を付けられる
@@ -214,7 +210,6 @@ export default async function HomePage({
               <ReviewCard
                 key={item.id}
                 item={item}
-                previews={previewsOf(item)}
                 overdue
                 overdueLabel={describeOverdue(new Date(item.review_states!.due))}
               />
@@ -231,8 +226,7 @@ export default async function HomePage({
                   <ReviewCard
                     key={item.id}
                     item={item}
-                    previews={previewsOf(item)}
-                    overdue
+                        overdue
                     overdueLabel={describeOverdue(new Date(item.review_states!.due))}
                   />
                 ))}
@@ -257,7 +251,7 @@ export default async function HomePage({
         ) : (
           <ul className="space-y-3">
             {due.today.map((item) => (
-              <ReviewCard key={item.id} item={item} previews={previewsOf(item)} />
+              <ReviewCard key={item.id} item={item} />
             ))}
           </ul>
         )}

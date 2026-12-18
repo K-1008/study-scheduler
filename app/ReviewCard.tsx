@@ -9,13 +9,10 @@ import { ReviewButtons } from "@/app/reviews/ReviewButtons";
  */
 export function ReviewCard({
   item,
-  previews,
   overdue = false,
   overdueLabel,
 }: {
   item: { id: string; title: string; tag: string | null };
-  /** 評価 1〜4 → 次回の目安。評価ボタンの下に出す */
-  previews?: Record<number, string>;
   /** 期限切れの項目。ノートの余白線のように左に赤ペンの線を引く */
   overdue?: boolean;
   overdueLabel?: string | null;
@@ -46,7 +43,7 @@ export function ReviewCard({
           )}
         </span>
       </div>
-      <ReviewButtons itemId={item.id} previews={previews} />
+      <ReviewButtons itemId={item.id} />
     </li>
   );
 }
