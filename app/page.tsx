@@ -1,4 +1,10 @@
-import { getActiveItems, getDueBuckets, getTags, getSuspendedItems } from "@/lib/queries";
+import {
+  getActiveItems,
+  getDueBuckets,
+  getTags,
+  getSuspendedItems,
+  getTodayDoneCount,
+} from "@/lib/queries";
 import { TagBulkButton } from "@/app/TagBulkButton";
 import { TagFilter } from "@/app/TagFilter";
 import { AddSolvedForm } from "@/app/AddSolvedForm";
@@ -45,6 +51,50 @@ function SectionHeading({
   );
 }
 
+/**
+ * 今日の進み具合。済んだ数と残りの数を、帯の長さでも示す。
+ * 残りは期限切れと今日の分の合計(押し直しで今日にまた出てきた問題も残りに入る)。
+ */
+function Progress({ done, left }: { done: number; left: number }) {
+  const total = done + left;
+  if (total === 0) return null;
+  const ratio = Math.round((done / total) * 100);
+  return (
+    <div className="mb-6" role="group" aria-label="今日の進み具合">
+      <div className="mb-1.5 flex items-baseline justify-between text-xs text-ink-600 dark:text-ink-300">
+        <span>
+          {left === 0 ? (
+            <span className="font-medium text-mark-good">今日の分はすべて終わりました</span>
+          ) : (
+            <>
+              今日の残り
+              <span className="mx-1 font-hand text-xl leading-none tabular-nums text-ink-900 dark:text-ink-50">
+                {left}
+              </span>
+              件
+            </>
+          )}
+        </span>
+        <span className="tabular-nums">
+          済み {done} / {total} 件
+        </span>
+      </div>
+      <div
+        className="h-1.5 overflow-hidden rounded-full bg-ink-100 dark:bg-ink-800"
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={total}
+        aria-valuenow={done}
+      >
+        <div
+          className="h-full rounded-full bg-mark-good transition-[width] duration-300"
+          style={{ width: `${ratio}%` }}
+        />
+      </div>
+    </div>
+  );
+}
+
 function Notice({ text, tone }: { text: string; tone: "ok" | "error" }) {
   const cls =
     tone === "ok"
@@ -59,13 +109,14 @@ export default async function HomePage({
   searchParams: Promise<{ tag?: string; added?: string; error?: string; undo?: string }>;
 }) {
   const { tag, added, error, undo: undoParam } = await searchParams;
-  const [due, allItems, tags, suspended, settingsRow, recent] = await Promise.all([
+  const [due, allItems, tags, suspended, settingsRow, recent, doneToday] = await Promise.all([
     getDueBuckets(tag),
     getActiveItems(),
     getTags(),
     getSuspendedItems(),
     getUserSettingsRow(),
     getRecentUndoable(undoParam),
+    getTodayDoneCount(tag),
   ]);
 
   // 評価ボタンの下に出す次回の目安。科目ごとの目標保持率も反映する
@@ -146,6 +197,8 @@ export default async function HomePage({
 
       <TagFilter tags={tags} active={tag} basePath="/" />
 
+      <Progress done={doneToday} left={due.overdue.length + due.today.length} />
+
       {/* ---------- 期限切れ ---------- */}
       {due.overdue.length > 0 && (
         <section className="mb-8">
@@ -170,7 +223,7 @@ export default async function HomePage({
 
           {overdueRest.length > 0 && (
             <details className="mt-3">
-              <summary className="cursor-pointer text-xs text-shu-800 hover:underline dark:text-shu-300">
+              <summary className="cursor-pointer py-2 text-xs text-shu-800 hover:underline dark:text-shu-300">
                 さらに {overdueRest.length} 件を表示
               </summary>
               <ul className="mt-3 space-y-3">

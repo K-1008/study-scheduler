@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import type { ItemWithReviewState, ReviewLogRow } from "@/lib/types";
-import { toDayKey, todayKey, shiftDayKey, isDueBy } from "@/lib/date";
+import { toDayKey, todayKey, shiftDayKey, isDueBy, dayStartOf } from "@/lib/date";
 import { countTrainableItems, type RawLog } from "@/lib/optimizer";
 
 const ITEM_SELECT =
@@ -85,6 +85,29 @@ export async function getDueBuckets(tag?: string): Promise<DueBuckets> {
   }
 
   return { overdue, today: dueToday };
+}
+
+/**
+ * 今日すでに復習した問題の数(同じ問題を2回やっても1と数える)。
+ * 追加したときの初回記録は復習ではないので数えない(初回は prev_state が null)。
+ */
+export async function getTodayDoneCount(tag?: string): Promise<number> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("study_review_logs")
+    .select("item_id, items:study_items(tag)")
+    .gte("reviewed_at", dayStartOf(todayKey()).toISOString())
+    .not("prev_state", "is", null);
+  // 0005 を実行する前は prev_state 列が無い。進み具合を出さないだけにする
+  if (error) return 0;
+
+  const done = new Set<string>();
+  for (const row of data ?? []) {
+    const joined = row.items as { tag: string | null } | { tag: string | null }[] | null;
+    const itemTag = (Array.isArray(joined) ? joined[0] : joined)?.tag ?? null;
+    if (!tag || itemTag === tag) done.add(row.item_id as string);
+  }
+  return done.size;
 }
 
 export async function getItemDetail(itemId: string) {

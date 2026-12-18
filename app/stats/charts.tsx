@@ -234,7 +234,7 @@ function TableView({
 }) {
   return (
     <details className="mt-3">
-      <summary className="cursor-pointer text-xs text-ink-500 hover:text-ink-700 dark:text-ink-400 dark:hover:text-ink-200">
+      <summary className="cursor-pointer py-2 text-xs text-ink-500 hover:text-ink-700 dark:text-ink-400 dark:hover:text-ink-200">
         数値を表で見る
       </summary>
       {rows.length === 0 ? (
@@ -321,7 +321,7 @@ export function ForgettingCurve({
       <ForgettingCurveChart days={curves.days} series={series} standard={standard} target={target} />
 
       <details className="mt-3">
-        <summary className="cursor-pointer text-xs text-ink-500 hover:text-ink-700 dark:text-ink-400 dark:hover:text-ink-200">
+        <summary className="cursor-pointer py-2 text-xs text-ink-500 hover:text-ink-700 dark:text-ink-400 dark:hover:text-ink-200">
           数値を表で見る
         </summary>
         <table className="mt-2 w-full text-xs tabular-nums">

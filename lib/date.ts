@@ -75,6 +75,12 @@ export function dayKeyToDate(key: string): Date {
   return new Date(`${key}T12:00:00+09:00`);
 }
 
+/** その日が始まる時刻(日本時間の DAY_START_HOUR 時) */
+export function dayStartOf(key: string): Date {
+  const hh = String(DAY_START_HOUR).padStart(2, "0");
+  return new Date(`${key}T${hh}:00:00+09:00`);
+}
+
 /**
  * 過去の日付に記録するときの時刻を決める。
  * 今日なら現在時刻をそのまま使い、過去の日付ならその日の正午とする。

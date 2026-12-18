@@ -23,7 +23,7 @@ export function UndoBanner({ undo, back }: { undo: Undoable; back: string }) {
       </span>
       <button
         type="submit"
-        className="shrink-0 rounded-md border border-ink-300 px-2.5 py-1 text-xs font-medium text-ink-700 hover:bg-ink-50 dark:border-ink-700 dark:text-ink-200 dark:hover:bg-ink-800"
+        className="shrink-0 rounded-md border border-ink-300 px-3 py-2 text-xs font-medium text-ink-700 hover:bg-ink-50 dark:border-ink-700 dark:text-ink-200 dark:hover:bg-ink-800"
       >
         {undo.kind === "add" ? "登録を取り消す" : "取り消す"}
       </button>
