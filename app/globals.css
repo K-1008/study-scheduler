@@ -1,26 +1,143 @@
 @import "tailwindcss";
 
 /*
+ * 見た目の方針
+ *   明るいとき: 罫線ノートに紺のインクで書いた答案
+ *   暗いとき:   黒板にチョークで書いたもの
+ * 評価は採点記号(× △ ○ ◎)で付け、遅れは赤ペンの色(朱)で示す。
+ *
+ * 色は意味の名前で持つ。
+ *   ink-*  文字・線・面の濃淡。明るいときは紺、暗いときは黒板の緑がかった灰色になる。
+ *          どちらも 50 が一番薄く 950 が一番濃い(暗いときは 950 が黒板の面、50 がチョーク)。
+ *   shu-*  朱(赤ペン)。期限切れ・停止などの注意。
  * ダークモードは Tailwind v4 の既定どおり prefers-color-scheme に従う。
- * 以前は @custom-variant で .dark クラス方式に上書きしていたが、その
- * クラスをどこにも付けていなかったため dark: 指定が全て無効だった。
- * グラフ側は @media (prefers-color-scheme: dark) を直接見ているので、
- * OSがダークだとグラフだけ暗くなる不整合が起きていた。
  */
 
 @theme inline {
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-body), "Hiragino Sans", "Yu Gothic UI", sans-serif;
+  --font-hand: var(--font-hand-face), "Hiragino Mincho ProN", serif;
+
+  --color-ink-50: var(--ink-50);
+  --color-ink-100: var(--ink-100);
+  --color-ink-200: var(--ink-200);
+  --color-ink-300: var(--ink-300);
+  --color-ink-400: var(--ink-400);
+  --color-ink-500: var(--ink-500);
+  --color-ink-600: var(--ink-600);
+  --color-ink-700: var(--ink-700);
+  --color-ink-800: var(--ink-800);
+  --color-ink-900: var(--ink-900);
+  --color-ink-950: var(--ink-950);
+
+  --color-shu-50: #fdf1ee;
+  --color-shu-100: #fbe0d9;
+  --color-shu-200: #f5bfb2;
+  --color-shu-300: #ec9786;
+  --color-shu-400: #e06a55;
+  --color-shu-500: #d2462f;
+  --color-shu-600: #bb3522;
+  --color-shu-700: #9c2a1b;
+  --color-shu-800: #7e2318;
+  --color-shu-900: #661f17;
+  --color-shu-950: #3a0e09;
+
+  /* 採点記号の色(lib/ratings.ts)。明るいときは白い文字を載せても読める濃さにしてある */
+  --color-mark-again: var(--mark-again);
+  --color-mark-hard: var(--mark-hard);
+  --color-mark-good: var(--mark-good);
+  --color-mark-easy: var(--mark-easy);
+
+  --color-paper: var(--paper);
+}
+
+:root {
+  /* 紺インク */
+  --ink-50: #f4f6f8;
+  --ink-100: #e9edf2;
+  --ink-200: #d6dde6;
+  --ink-300: #b7c2d0;
+  --ink-400: #8c99ab;
+  --ink-500: #627085;
+  --ink-600: #4b586c;
+  --ink-700: #384458;
+  --ink-800: #283346;
+  --ink-900: #1b2537;
+  --ink-950: #111827;
+
+  --paper: #eef1ee;
+  --rule: rgb(120 140 170 / 0.14);
+
+  --mark-again: #c33d28;
+  --mark-hard: #9a6a07;
+  --mark-good: #2b7655;
+  --mark-easy: #2c5a99;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    /* 黒板とチョーク */
+    --ink-50: #f1f4f0;
+    --ink-100: #e2e9e4;
+    --ink-200: #cfd9d3;
+    --ink-300: #b2c0b9;
+    --ink-400: #94a49c;
+    --ink-500: #75867e;
+    --ink-600: #57685f;
+    --ink-700: #3f4f48;
+    --ink-800: #2f3d37;
+    --ink-900: #24312c;
+    --ink-950: #1b2621;
+
+    --paper: #141d19;
+    --rule: transparent;
+
+    /* 黒板では色チョークらしく明るくする。押したときは黒板色の文字を載せる(RatingFace) */
+    --mark-again: #ec7a63;
+    --mark-hard: #e0b252;
+    --mark-good: #6cc394;
+    --mark-easy: #7fa8ea;
+  }
 }
 
 body {
-  background: #ffffff;
-  color: #18181b;
+  background-color: var(--paper);
+  color: var(--ink-900);
+  /* 罫線ノート(8mm 罫に近い 32px 間隔)。暗いときは線を消して黒板にする */
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0 31px,
+    var(--rule) 31px 32px
+  );
+  font-feature-settings: "palt";
 }
 
 @media (prefers-color-scheme: dark) {
   body {
-    background: #09090b;
-    color: #fafafa;
+    color: var(--ink-50);
+  }
+}
+
+/* キーボードで操作したときの位置を見えるようにする */
+:focus-visible {
+  outline: 2px solid var(--mark-easy);
+  outline-offset: 2px;
+}
+
+/*
+ * 端末に残しておいた前回の画面を先に出しているあいだ(app/FreshnessRefresher.tsx が
+ * html に data-stale を付ける)、記録の操作を止める。古い画面のまま評価すると、
+ * もう済んだ復習を二重に記録してしまうため。
+ */
+html[data-stale] .needs-fresh {
+  pointer-events: none;
+  opacity: 0.55;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
   }
 }

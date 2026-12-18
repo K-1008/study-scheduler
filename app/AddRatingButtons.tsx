@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useFormStatus } from "react-dom";
-import { RATING_OPTIONS, RATING_BUTTON_BASE } from "@/lib/ratings";
+import { RATING_OPTIONS, RATING_BUTTON_BASE, RATING_BUTTON_IDLE } from "@/lib/ratings";
+import { RatingFace } from "@/app/RatingFace";
 
 /**
  * 追加フォームの評価ボタン。
@@ -20,7 +21,7 @@ export function AddRatingButtons() {
   const [clicked, setClicked] = useState<number | null>(null);
 
   return (
-    <div className="grid grid-cols-4 gap-2">
+    <div className="needs-fresh grid grid-cols-4 gap-2">
       {RATING_OPTIONS.map((opt) => {
         // 送信中だけ押下表示にする。pending が下りれば自動的に元へ戻るので、
         // useEffect で clicked を消す必要がない
@@ -32,15 +33,16 @@ export function AddRatingButtons() {
             name="rating"
             value={opt.grade}
             title={opt.hint}
+            aria-label={opt.label}
             disabled={pending}
             onClick={() => setClicked(opt.grade)}
             className={`${RATING_BUTTON_BASE} ${
               isClicked
-                ? `${opt.activeClassName} scale-95`
-                : `${opt.className} ${pending ? "opacity-40" : ""}`
+                ? `${opt.fillClassName} scale-95`
+                : `${RATING_BUTTON_IDLE} ${pending ? "opacity-40" : ""}`
             }`}
           >
-            {isClicked ? "記録中…" : opt.label}
+            <RatingFace opt={opt} active={isClicked} />
           </button>
         );
       })}

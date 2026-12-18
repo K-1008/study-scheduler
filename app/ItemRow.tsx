@@ -66,7 +66,7 @@ export function ItemRow({
               defaultValue={item.title}
               required
               aria-label="タイトル"
-              className="flex-1 rounded-md border border-zinc-300 px-2 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+              className="flex-1 rounded-md border border-ink-300 px-2 py-1.5 text-sm dark:border-ink-700 dark:bg-ink-900"
             />
             <input
               name="tag"
@@ -74,7 +74,7 @@ export function ItemRow({
               list={`tags-${item.id}`}
               placeholder="科目"
               aria-label="科目"
-              className="rounded-md border border-zinc-300 px-2 py-1.5 text-sm sm:w-28 dark:border-zinc-700 dark:bg-zinc-900"
+              className="rounded-md border border-ink-300 px-2 py-1.5 text-sm sm:w-28 dark:border-ink-700 dark:bg-ink-900"
             />
             <datalist id={`tags-${item.id}`}>
               {tags.map((t) => (
@@ -84,13 +84,13 @@ export function ItemRow({
           </div>
 
           <div className="flex items-center justify-between gap-2">
-            <label className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
+            <label className="flex items-center gap-2 text-xs text-ink-500 dark:text-ink-400">
               次回
               <input
                 type="date"
                 name="due"
                 defaultValue={toDayKey(new Date(item.due))}
-                className="rounded-md border border-zinc-300 px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+                className="rounded-md border border-ink-300 px-2 py-1 text-sm dark:border-ink-700 dark:bg-ink-900"
               />
             </label>
             <div className="flex gap-2">
@@ -98,14 +98,14 @@ export function ItemRow({
                 type="button"
                 onClick={() => setEditing(false)}
                 disabled={pending}
-                className="rounded-md border border-zinc-300 px-3 py-1 text-xs text-zinc-600 hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-900"
+                className="rounded-md border border-ink-300 px-3 py-1 text-xs text-ink-600 hover:bg-ink-50 disabled:opacity-50 dark:border-ink-700 dark:text-ink-300 dark:hover:bg-ink-900"
               >
                 キャンセル
               </button>
               <button
                 type="submit"
                 disabled={pending}
-                className="rounded-md bg-zinc-900 px-3 py-1 text-xs font-medium text-white hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-300"
+                className="rounded-md bg-ink-900 px-3 py-1 text-xs font-medium text-white hover:bg-ink-700 disabled:opacity-50 dark:bg-ink-50 dark:text-ink-900 dark:hover:bg-ink-300"
               >
                 保存
               </button>
@@ -121,11 +121,11 @@ export function ItemRow({
       <div className="min-w-0 flex-1">
         <Link
           href={`/items/${item.id}`}
-          className="block truncate text-sm text-zinc-900 hover:underline dark:text-zinc-50"
+          className="block truncate text-sm text-ink-900 hover:underline dark:text-ink-50"
         >
           {item.title}
         </Link>
-        <p className="text-xs text-zinc-500 dark:text-zinc-400">
+        <p className="text-xs text-ink-500 dark:text-ink-400">
           {item.tag && <span className="mr-2">{item.tag}</span>}
           次回 {describeInterval(new Date(item.due))}
         </p>
@@ -136,7 +136,7 @@ export function ItemRow({
           type="button"
           onClick={() => setEditing(true)}
           disabled={pending}
-          className="text-zinc-500 hover:text-zinc-900 disabled:opacity-50 dark:text-zinc-400 dark:hover:text-white"
+          className="text-ink-500 hover:text-ink-900 disabled:opacity-50 dark:text-ink-400 dark:hover:text-white"
         >
           編集
         </button>
@@ -147,7 +147,7 @@ export function ItemRow({
             onClick={() => run(() => resumeItem(item.id))}
             disabled={pending}
             title="復習に戻します。次回復習日は停止前のまま"
-            className="font-medium text-amber-700 hover:text-amber-900 disabled:opacity-50 dark:text-amber-400 dark:hover:text-amber-200"
+            className="font-medium text-shu-700 hover:text-shu-900 disabled:opacity-50 dark:text-shu-400 dark:hover:text-shu-200"
           >
             再開
           </button>
@@ -157,7 +157,7 @@ export function ItemRow({
             onClick={() => run(() => suspendItem(item.id))}
             disabled={pending}
             title="復習に出なくなります。履歴は残り、いつでも再開できます"
-            className="text-zinc-500 hover:text-amber-700 disabled:opacity-50 dark:text-zinc-400 dark:hover:text-amber-400"
+            className="text-ink-500 hover:text-shu-700 disabled:opacity-50 dark:text-ink-400 dark:hover:text-shu-400"
           >
             停止
           </button>
@@ -166,7 +166,7 @@ export function ItemRow({
           type="button"
           onClick={handleDelete}
           disabled={pending}
-          className="text-zinc-400 hover:text-red-600 disabled:opacity-50 dark:hover:text-red-400"
+          className="text-ink-400 hover:text-shu-600 disabled:opacity-50 dark:hover:text-shu-300"
         >
           削除
         </button>

@@ -42,8 +42,8 @@ export function TagBulkButton({
       disabled={pending}
       className={`rounded-md border px-3 py-1.5 text-xs font-medium disabled:opacity-50 ${
         isSuspend
-          ? "border-amber-300 text-amber-800 hover:bg-amber-50 dark:border-amber-800 dark:text-amber-300 dark:hover:bg-amber-950/40"
-          : "border-zinc-300 text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-900"
+          ? "border-shu-300 text-shu-800 hover:bg-shu-50 dark:border-shu-800 dark:text-shu-300 dark:hover:bg-shu-950/40"
+          : "border-ink-300 text-ink-700 hover:bg-ink-50 dark:border-ink-700 dark:text-ink-300 dark:hover:bg-ink-900"
       }`}
     >
       {pending

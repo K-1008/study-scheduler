@@ -13,7 +13,7 @@ export function ChartStyles() {
   return (
     <style>{`
       .viz {
-        --grid: #e4e4e7;
+        --grid: #d6dde6;
         --series-1: #2a78d6;
         --ord-1: #86b6ef;
         --ord-2: #5598e7;
@@ -22,7 +22,7 @@ export function ChartStyles() {
       }
       @media (prefers-color-scheme: dark) {
         .viz {
-          --grid: #27272a;
+          --grid: #2f3d37;
           --series-1: #3987e5;
           --ord-1: #6da7ec;
           --ord-2: #3987e5;
@@ -34,8 +34,8 @@ export function ChartStyles() {
   );
 }
 
-const AXIS_TEXT = "text-[11px] text-zinc-500 dark:text-zinc-400";
-const CAPTION = "text-sm font-medium text-zinc-800 dark:text-zinc-200";
+const AXIS_TEXT = "text-[11px] text-ink-500 dark:text-ink-400";
+const CAPTION = "text-sm font-medium text-ink-800 dark:text-ink-200";
 
 function niceMax(v: number) {
   if (v <= 4) return 4;
@@ -234,15 +234,15 @@ function TableView({
 }) {
   return (
     <details className="mt-3">
-      <summary className="cursor-pointer text-xs text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200">
+      <summary className="cursor-pointer text-xs text-ink-500 hover:text-ink-700 dark:text-ink-400 dark:hover:text-ink-200">
         数値を表で見る
       </summary>
       {rows.length === 0 ? (
-        <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">{empty}</p>
+        <p className="mt-2 text-xs text-ink-500 dark:text-ink-400">{empty}</p>
       ) : (
         <table className="mt-2 w-full text-xs">
           <thead>
-            <tr className="text-zinc-500 dark:text-zinc-400">
+            <tr className="text-ink-500 dark:text-ink-400">
               <th scope="col" className="py-1 text-left font-medium">
                 {head[0]}
               </th>
@@ -251,9 +251,9 @@ function TableView({
               </th>
             </tr>
           </thead>
-          <tbody className="text-zinc-700 dark:text-zinc-300">
+          <tbody className="text-ink-700 dark:text-ink-300">
             {rows.map((r) => (
-              <tr key={r[0]} className="border-t border-zinc-100 dark:border-zinc-900">
+              <tr key={r[0]} className="border-t border-ink-100 dark:border-ink-900">
                 <td className="py-1">{r[0]}</td>
                 <td className="py-1 text-right" style={{ fontVariantNumeric: "tabular-nums" }}>
                   {r[1]}

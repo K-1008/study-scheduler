@@ -18,9 +18,9 @@ export function TagFilter({
   const base =
     "rounded-full border px-3 py-1 text-xs transition-colors whitespace-nowrap";
   const on =
-    "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900";
+    "border-ink-900 bg-ink-900 text-white dark:border-ink-100 dark:bg-ink-100 dark:text-ink-900";
   const off =
-    "border-zinc-300 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800";
+    "border-ink-300 text-ink-600 hover:bg-ink-100 dark:border-ink-700 dark:text-ink-300 dark:hover:bg-ink-800";
 
   return (
     <div className="mb-4 flex flex-wrap gap-2">
