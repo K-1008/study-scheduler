@@ -30,7 +30,7 @@ const TAG_CHOICES = [
   { value: 0.99, label: "0.99", note: "直前に詰め込む" },
 ];
 
-/** その保持率で、新規項目に「できた」を押し続けた場合の間隔 */
+/** その保持率で、新規項目に「解けた」を押し続けた場合の間隔 */
 function previewIntervals(retention: number): number[] {
   const scheduler = buildScheduler({ requestRetention: retention, params: null });
   const t0 = new Date("2026-01-01T00:00:00Z");
@@ -118,7 +118,7 @@ export default async function SettingsPage({
                     </span>
                   </span>
                   <span className="mt-1 block text-xs text-ink-500 dark:text-ink-400">
-                    「できた」を続けた場合の間隔: {intervals.join(" → ")} 日
+                    「解けた」を続けた場合の間隔: {intervals.join(" → ")} 日
                   </span>
                 </span>
               </label>
