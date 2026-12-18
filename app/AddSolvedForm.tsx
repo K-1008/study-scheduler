@@ -80,7 +80,7 @@ export function AddSolvedForm({ tags }: { tags: string[] }) {
       <AddRatingButtons />
 
       <details className="mt-3">
-        <summary className="cursor-pointer text-xs text-ink-500 hover:text-ink-700 dark:text-ink-400 dark:hover:text-ink-200">
+        <summary className="cursor-pointer py-2 text-xs text-ink-500 hover:text-ink-700 dark:text-ink-400 dark:hover:text-ink-200">
           まだ解いていない問題を登録する
         </summary>
         <p className="mt-2 text-xs text-ink-500 dark:text-ink-400">

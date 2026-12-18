@@ -140,3 +140,16 @@ html[data-stale] .needs-fresh {
     animation-duration: 0ms !important;
   }
 }
+
+/*
+ * iPhone の Safari は、文字が16pxより小さい入力欄を押すと画面を拡大し、
+ * 入力が終わっても戻らない。指で操作する端末だけ、入力欄の文字を16pxにする。
+ * @layer の外に書くと、Tailwind の text-sm(レイヤー内)より優先される。
+ */
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}

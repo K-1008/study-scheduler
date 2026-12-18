@@ -26,7 +26,7 @@ export function NavLinks() {
             key={link.href}
             href={link.href}
             aria-current={active ? "page" : undefined}
-            className={`whitespace-nowrap border-b-2 py-1 ${
+            className={`whitespace-nowrap border-b-2 py-3 ${
               active
                 ? "border-shu-500 font-bold text-ink-900 dark:text-ink-50"
                 : "border-transparent text-ink-600 hover:text-ink-900 dark:text-ink-300 dark:hover:text-ink-50"

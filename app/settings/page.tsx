@@ -4,6 +4,7 @@ import { buildScheduler, DEFAULT_SETTINGS } from "@/lib/fsrs";
 import { MIN_TRAINABLE_ITEMS } from "@/lib/optimizer";
 import { createEmptyCard, Rating } from "ts-fsrs";
 import { ThemePicker } from "./ThemePicker";
+import { logout } from "@/app/login/actions";
 import {
   saveRetention,
   saveTagRetention,
@@ -319,6 +320,17 @@ export default async function SettingsPage({
         </p>
         <ThemePicker />
       </section>
+
+      {/* ---------- アカウント ---------- */}
+      {/* 上のメニューにあると押し間違えやすいので、ここに置く */}
+      <form action={logout} className="mt-8 text-center">
+        <button
+          type="submit"
+          className="rounded-md border border-ink-300 px-5 py-2.5 text-sm text-ink-600 hover:bg-ink-50 dark:border-ink-700 dark:text-ink-300 dark:hover:bg-ink-900"
+        >
+          ログアウト
+        </button>
+      </form>
     </main>
   );
 }

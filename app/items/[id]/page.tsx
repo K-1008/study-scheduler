@@ -46,7 +46,7 @@ export default async function ItemDetailPage({
     <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
       <Link
         href="/"
-        className="mb-3 inline-block text-sm text-ink-500 hover:underline dark:text-ink-400"
+        className="mb-1 inline-block py-2 text-sm text-ink-500 hover:underline dark:text-ink-400"
       >
         ← ホームに戻る
       </Link>

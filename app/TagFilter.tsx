@@ -16,7 +16,7 @@ export function TagFilter({
   if (tags.length === 0) return null;
 
   const base =
-    "rounded-full border px-3 py-1 text-xs transition-colors whitespace-nowrap";
+    "rounded-full border px-3.5 py-2 text-xs transition-colors whitespace-nowrap";
   const on =
     "border-ink-900 bg-ink-900 text-white dark:border-ink-100 dark:bg-ink-100 dark:text-ink-900";
   const off =
