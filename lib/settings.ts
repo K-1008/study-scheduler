@@ -42,7 +42,7 @@ export async function getUserSettingsRow(): Promise<UserSettingsRow | null> {
 
   // 列を列挙せず * にしている。マイグレーションを実行する前でも
   // 「列が無い」エラーで全設定が既定値に落ちるのを避けるため。
-  const { data, error } = await supabase.from("user_settings").select("*").maybeSingle();
+  const { data, error } = await supabase.from("study_settings").select("*").maybeSingle();
 
   // テーブル未作成でもアプリが落ちないようにする
   if (error) return null;

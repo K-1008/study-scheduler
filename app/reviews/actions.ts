@@ -13,11 +13,11 @@ export async function submitReview(itemId: string, rating: Grade) {
   } = await supabase.auth.getUser();
   if (!user) throw new Error("認証されていません");
 
-  // items(tag) を併せて取る。科目ごとの目標保持率を適用するため
+  // items:study_items(tag) を併せて取る。科目ごとの目標保持率を適用するため
   const { data: state, error } = await supabase
-    .from("review_states")
+    .from("study_review_states")
     .select(
-      "due, stability, difficulty, elapsed_days, scheduled_days, learning_steps, reps, lapses, state, last_review, items(tag)",
+      "due, stability, difficulty, elapsed_days, scheduled_days, learning_steps, reps, lapses, state, last_review, items:study_items(tag)",
     )
     .eq("item_id", itemId)
     .single();
@@ -34,12 +34,12 @@ export async function submitReview(itemId: string, rating: Grade) {
   const { nextRow } = scheduleNext(state as unknown as ReviewStateRow, rating, now, settings);
 
   const { error: updateError } = await supabase
-    .from("review_states")
+    .from("study_review_states")
     .update(nextRow)
     .eq("item_id", itemId);
   if (updateError) throw new Error(updateError.message);
 
-  const { error: logError } = await supabase.from("review_logs").insert({
+  const { error: logError } = await supabase.from("study_review_logs").insert({
     item_id: itemId,
     user_id: user.id,
     rating,

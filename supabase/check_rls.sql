@@ -1,13 +1,14 @@
 -- RLSとポリシーが正しく設定されているかの確認用クエリ
 -- Supabase の SQL Editor に貼り付けて Run してください。
 --
--- 期待される結果(3行):
---   items          | true | 4
---   review_logs    | true | 2
---   review_states  | true | 4
+-- 期待される結果(4行):
+--   study_items         | true | 4
+--   study_review_logs   | true | 2
+--   study_review_states | true | 4
+--   study_settings      | true | 4
 --
 -- rls_enabled が false、または policy_count が 0 の場合は
--- 0001_init_schema.sql を最初から流し直してください。
+-- 0004_shared_project.sql を最初から流し直してください。
 
 select
   t.tablename,
@@ -23,6 +24,6 @@ left join pg_policies p
   on p.schemaname = t.schemaname
  and p.tablename = t.tablename
 where t.schemaname = 'public'
-  and t.tablename in ('items', 'review_states', 'review_logs')
+  and t.tablename in ('study_items', 'study_review_states', 'study_review_logs', 'study_settings')
 group by t.tablename, c.relrowsecurity
 order by t.tablename;

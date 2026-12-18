@@ -233,6 +233,8 @@ auth.users (Supabase管理)
      └──1:1── user_settings   目標保持率・個人最適化パラメータ
 ```
 
+実際の表名には `study_` を付けている(`study_items`・`study_review_states`・`study_review_logs`・`study_settings`)。スケジュール管理アプリと同じ Supabase プロジェクトに表を並べ、ログインも共有しているため。スケジュール管理アプリは、同じログインのまま RLS の範囲で今日の復習を読み、自分の「今日のタスク」に並べる。アプリのコードでは PostgREST の別名(`review_states:study_review_states(...)`)で読み、データの形は以前のまま保っている。以下の説明では短い名前で書く。
+
 **`review_states` と `review_logs` を分けた理由**
 
 - `review_states` は**現在の状態**。`ts-fsrs` の `Card` 型をほぼそのまま保存し、次回の算出に使う
