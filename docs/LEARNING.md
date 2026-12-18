@@ -156,7 +156,7 @@ export default async function HomePage() {
 - 開いたまま日付が変わったことに気づく
 - 前回の画面を端末に保存しておく
 
-そういう部品は先頭に `"use client"` と書く。このアプリでは8つだけ。
+そういう部品は先頭に `"use client"` と書く。このアプリでは9つだけ。
 
 - `app/AddRatingButtons.tsx` — 追加フォームの評価ボタン。押した瞬間に沈み、送信中は二度押しできない
 - `app/reviews/ReviewButtons.tsx` — 押した後に「次回は3日後」と表示する
@@ -166,8 +166,9 @@ export default async function HomePage() {
 - `app/NavLinks.tsx` — 今いる画面のメニューに下線を引く
 - `app/stats/ForgettingCurveChart.tsx` — 忘却曲線に触れた日の値を出す
 - `app/ServiceWorker.tsx` — 前回の画面を端末に保存する仕組みを動かす
+- `app/settings/ThemePicker.tsx` — 画面の明るさ(自動/ライト/ダーク)を選び、端末に保存する
 
-**なぜ8つだけなのか**: ブラウザに送るコードが減るほどページの表示が速くなる。サーバーで済むことはサーバーでやる、という方針にしている。
+**なぜ9つだけなのか**: ブラウザに送るコードが減るほどページの表示が速くなる。サーバーで済むことはサーバーでやる、という方針にしている。
 
 ---
 

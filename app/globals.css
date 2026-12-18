@@ -10,8 +10,11 @@
  *   ink-*  文字・線・面の濃淡。明るいときは紺、暗いときは黒板の緑がかった灰色になる。
  *          どちらも 50 が一番薄く 950 が一番濃い(暗いときは 950 が黒板の面、50 がチョーク)。
  *   shu-*  朱(赤ペン)。期限切れ・停止などの注意。
- * ダークモードは Tailwind v4 の既定どおり prefers-color-scheme に従う。
+ * ライト/ダークは html の data-theme で決める(lib/theme.ts。設定画面で選べ、
+ * 既定は端末の設定に合わせる)。Tailwind の dark: もこれに従わせる。
  */
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 @theme inline {
   --font-sans: var(--font-body), "Hiragino Sans", "Yu Gothic UI", sans-serif;
@@ -73,30 +76,28 @@
   --mark-easy: #2c5a99;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    /* 黒板とチョーク */
-    --ink-50: #f1f4f0;
-    --ink-100: #e2e9e4;
-    --ink-200: #cfd9d3;
-    --ink-300: #b2c0b9;
-    --ink-400: #94a49c;
-    --ink-500: #75867e;
-    --ink-600: #57685f;
-    --ink-700: #3f4f48;
-    --ink-800: #2f3d37;
-    --ink-900: #24312c;
-    --ink-950: #1b2621;
+[data-theme="dark"] {
+  /* 黒板とチョーク */
+  --ink-50: #f1f4f0;
+  --ink-100: #e2e9e4;
+  --ink-200: #cfd9d3;
+  --ink-300: #b2c0b9;
+  --ink-400: #94a49c;
+  --ink-500: #75867e;
+  --ink-600: #57685f;
+  --ink-700: #3f4f48;
+  --ink-800: #2f3d37;
+  --ink-900: #24312c;
+  --ink-950: #1b2621;
 
-    --paper: #141d19;
-    --rule: transparent;
+  --paper: #141d19;
+  --rule: transparent;
 
-    /* 黒板では色チョークらしく明るくする。押したときは黒板色の文字を載せる(RatingFace) */
-    --mark-again: #ec7a63;
-    --mark-hard: #e0b252;
-    --mark-good: #6cc394;
-    --mark-easy: #7fa8ea;
-  }
+  /* 黒板では色チョークらしく明るくする。押したときは黒板色の文字を載せる(RatingFace) */
+  --mark-again: #ec7a63;
+  --mark-hard: #e0b252;
+  --mark-good: #6cc394;
+  --mark-easy: #7fa8ea;
 }
 
 body {
@@ -111,10 +112,8 @@ body {
   font-feature-settings: "palt";
 }
 
-@media (prefers-color-scheme: dark) {
-  body {
-    color: var(--ink-50);
-  }
+[data-theme="dark"] body {
+  color: var(--ink-50);
 }
 
 /* キーボードで操作したときの位置を見えるようにする */

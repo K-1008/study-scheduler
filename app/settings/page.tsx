@@ -3,6 +3,7 @@ import { getTrainableItemCount, getTags } from "@/lib/queries";
 import { buildScheduler, DEFAULT_SETTINGS } from "@/lib/fsrs";
 import { MIN_TRAINABLE_ITEMS } from "@/lib/optimizer";
 import { createEmptyCard, Rating } from "ts-fsrs";
+import { ThemePicker } from "./ThemePicker";
 import {
   saveRetention,
   saveTagRetention,
@@ -266,6 +267,15 @@ export default async function SettingsPage({
             合成データで実行経路だけを試します。あなたのデータも設定も変わりません。
           </p>
         </form>
+      </section>
+
+      {/* ---------- 表示 ---------- */}
+      <section className="mt-8 rounded-lg border border-ink-200 bg-white p-4 dark:border-ink-800 dark:bg-ink-950">
+        <h2 className="font-hand text-base text-ink-900 dark:text-ink-50">画面の明るさ</h2>
+        <p className="mt-1 text-xs text-ink-500 dark:text-ink-400">
+          この端末だけの設定です。押すとすぐに切り替わります。
+        </p>
+        <ThemePicker />
       </section>
     </main>
   );
