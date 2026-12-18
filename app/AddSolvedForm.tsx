@@ -5,6 +5,7 @@ import { addSolvedItem, createItem } from "@/app/items/actions";
 /**
  * 今日解いた問題を1アクションで登録するフォーム。
  * 評価ボタン自体が送信ボタンを兼ねている。
+ * タイトルを複数行にすると、1行1問としてまとめて登録する。
  */
 export function AddSolvedForm({ tags }: { tags: string[] }) {
   const today = todayKey();
@@ -23,13 +24,19 @@ export function AddSolvedForm({ tags }: { tags: string[] }) {
           <label htmlFor="new-title" className="sr-only">
             タイトル
           </label>
-          <input
+          {/* 1行1問。改行で区切ると、同じ科目・評価でまとめて登録できる */}
+          <textarea
             id="new-title"
             name="title"
             required
+            rows={1}
             placeholder="例: 積分の応用問題 第3章"
-            className="w-full rounded-md border border-ink-300 px-3 py-2 text-sm dark:border-ink-700 dark:bg-ink-900"
+            aria-describedby="new-title-hint"
+            className="block max-h-48 min-h-[2.375rem] w-full resize-none rounded-md border border-ink-300 px-3 py-2 text-sm [field-sizing:content] dark:border-ink-700 dark:bg-ink-900"
           />
+          <p id="new-title-hint" className="mt-1 text-xs text-ink-400">
+            改行で区切ると、まとめて登録できます(最大30問)
+          </p>
         </div>
         <div className="sm:w-36">
           <label htmlFor="new-tag" className="sr-only">

@@ -5,6 +5,8 @@ import { Nav } from "@/app/Nav";
 import { FreshnessRefresher } from "@/app/FreshnessRefresher";
 import { ServiceWorker } from "@/app/ServiceWorker";
 import { todayKey } from "@/lib/date";
+import { THEME_COLORS, THEME_SCRIPT } from "@/lib/theme";
+import { InlineScript } from "@/app/InlineScript";
 
 // 本文: 教材にも使われるUD書体。小さい文字や数字の読み間違いが少ない
 const body = BIZ_UDPGothic({
@@ -52,10 +54,11 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  // 上の時計の帯を画面の下地と同じ色にする(globals.css の --paper)
+  // 上の時計の帯を画面の下地と同じ色にする(globals.css の --paper)。
+  // 実際には THEME_SCRIPT が head の先頭に置く色が優先される。これはスクリプトが動かないときの予備
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#eef1ee" },
-    { media: "(prefers-color-scheme: dark)", color: "#141d19" },
+    { media: "(prefers-color-scheme: light)", color: THEME_COLORS.light },
+    { media: "(prefers-color-scheme: dark)", color: THEME_COLORS.dark },
   ],
   width: "device-width",
   initialScale: 1,
@@ -69,7 +72,16 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   const renderedAt = Date.now();
 
   return (
-    <html lang="ja" className={`${body.variable} ${hand.variable} h-full antialiased`}>
+    // data-theme は THEME_SCRIPT が描画前に付けるので、サーバーの HTML とずれるのは想定どおり
+    <html
+      lang="ja"
+      className={`${body.variable} ${hand.variable} h-full antialiased`}
+      suppressHydrationWarning
+    >
+      <head>
+        {/* 端末に保存したライト/ダークの選択を、画面を描く前に当てる(lib/theme.ts) */}
+        <InlineScript html={THEME_SCRIPT} />
+      </head>
       <body className="flex min-h-full flex-col">
         <FreshnessRefresher renderedAt={renderedAt} renderedOn={todayKey()} />
         <Nav />

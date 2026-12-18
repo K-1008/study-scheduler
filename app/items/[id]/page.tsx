@@ -6,6 +6,9 @@ import { ReviewButtons } from "@/app/reviews/ReviewButtons";
 import { RATING_LABEL, describeInterval, ratingOption, previewLabels } from "@/lib/ratings";
 import { getUserSettings } from "@/lib/settings";
 import { toDayKey } from "@/lib/date";
+import { undoReview } from "@/app/reviews/actions";
+import { createClient } from "@/lib/supabase/server";
+import { checkUndoable } from "@/lib/undo";
 
 const STATE_LABEL: Record<number, string> = {
   0: "未学習",
@@ -20,13 +23,19 @@ function formatDateTime(iso: string) {
 
 export default async function ItemDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ added?: string; error?: string }>;
 }) {
   const { id } = await params;
+  const { added, error } = await searchParams;
   const { item, logs } = await getItemDetail(id);
 
   if (!item) notFound();
+
+  // いちばん新しい記録だけ取り消せる(古い記録を消すと後の評価と辻褄が合わなくなる)
+  const undoable = logs[0] ? await checkUndoable(await createClient(), logs[0].id) : null;
 
   // 評価ボタンの下に出す次回の目安
   const previews = item.review_states
@@ -41,6 +50,17 @@ export default async function ItemDetailPage({
       >
         ← ホームに戻る
       </Link>
+
+      {added && (
+        <p className="mb-4 rounded-md bg-white px-3 py-2 text-sm text-mark-good ring-1 ring-ink-200 dark:bg-ink-900 dark:ring-ink-700">
+          {added}
+        </p>
+      )}
+      {error && (
+        <p className="mb-4 rounded-md bg-shu-50 px-3 py-2 text-sm text-shu-800 dark:bg-shu-950/60 dark:text-shu-200">
+          {error}
+        </p>
+      )}
 
       <div className="mb-6 rounded-lg border border-ink-200 bg-white p-4 dark:border-ink-800 dark:bg-ink-950">
         <h2 className="mb-3 font-hand text-base text-ink-900 dark:text-ink-50">
@@ -157,7 +177,19 @@ export default async function ItemDetailPage({
                 </span>
                 {RATING_LABEL[log.rating]}
               </span>
-              <span className="text-ink-500 dark:text-ink-400">次回まで {log.scheduled_days} 日</span>
+              <span className="flex items-center gap-2 text-ink-500 dark:text-ink-400">
+                次回まで {log.scheduled_days} 日
+                {undoable?.ok && undoable.undo.logId === log.id && (
+                  <form action={undoReview.bind(null, log.id, `/items/${item.id}`)}>
+                    <button
+                      type="submit"
+                      className="rounded-md border border-ink-300 px-2 py-0.5 text-xs font-medium text-ink-700 hover:bg-ink-50 dark:border-ink-700 dark:text-ink-200 dark:hover:bg-ink-800"
+                    >
+                      {undoable.undo.kind === "add" ? "登録を取り消す" : "取り消す"}
+                    </button>
+                  </form>
+                )}
+              </span>
             </li>
           ))}
         </ul>

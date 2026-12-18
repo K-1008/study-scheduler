@@ -7,12 +7,35 @@ import { initialReviewState, scheduleNext } from "@/lib/fsrs";
 import { parseGrade, describeInterval } from "@/lib/ratings";
 import { dayKeyToDate, isDayKey, recordedAtFor, toDayKey, todayKey } from "@/lib/date";
 import { getUserSettings } from "@/lib/settings";
+import { insertLogs } from "@/lib/undo";
+
+/** 一度にまとめて登録できる件数の上限。貼り付け間違いで大量に入るのを防ぐ */
+const MAX_BULK = 30;
+
+/**
+ * タイトル欄の中身を、1行1問として分ける。
+ * 「青P172 (1)」「青P172 (2)」…のように、改行で区切ればまとめて登録できる。
+ */
+function titlesFrom(formData: FormData): string[] {
+  return String(formData.get("title") ?? "")
+    .split(/\r?\n/)
+    .map((t) => t.trim())
+    .filter(Boolean);
+}
+
+function checkTitles(titles: string[]) {
+  if (titles.length === 0) redirect(`/?error=${encodeURIComponent("タイトルを入力してください")}`);
+  if (titles.length > MAX_BULK) {
+    redirect(`/?error=${encodeURIComponent(`まとめて登録できるのは${MAX_BULK}件までです(いま${titles.length}行)`)}`);
+  }
+}
 
 /**
  * 「今日解いた問題」を追加する。
  *
  * 追加する時点で既に解き終わっているので、項目の作成と初回評価を
  * 1アクションでまとめて行う。登録 → あとで評価、と分けない。
+ * タイトルが複数行なら、同じ科目・解いた日・評価でまとめて登録する。
  */
 export async function addSolvedItem(formData: FormData) {
   const supabase = await createClient();
@@ -21,19 +44,12 @@ export async function addSolvedItem(formData: FormData) {
   } = await supabase.auth.getUser();
   if (!user) throw new Error("認証されていません");
 
-  const title = String(formData.get("title") ?? "").trim();
+  const titles = titlesFrom(formData);
   const tag = String(formData.get("tag") ?? "").trim();
   const grade = parseGrade(formData.get("rating"));
 
-  if (!title) redirect(`/?error=${encodeURIComponent("タイトルを入力してください")}`);
+  checkTitles(titles);
   if (!grade) redirect(`/?error=${encodeURIComponent("出来を選んでください")}`);
-
-  const { data: item, error } = await supabase
-    .from("study_items")
-    .insert({ user_id: user.id, title, tag: tag || null })
-    .select("id")
-    .single();
-  if (error) throw new Error(error.message);
 
   // 解いた日を指定できる。深夜0時をまたいだ分を前日に記録したい場合や、
   // 前の日の分をあとからまとめて入れる場合のため。未指定なら今日。
@@ -41,39 +57,54 @@ export async function addSolvedItem(formData: FormData) {
   const now = isDayKey(solvedOn) ? recordedAtFor(solvedOn) : new Date();
 
   // 空のカードにその場で評価を適用し、初回の復習結果として保存する。
-  // 科目に個別の目標保持率があればそれを使う
+  // 科目に個別の目標保持率(試験日による引き上げを含む)があればそれを使う。
+  // 同じ日・同じ評価なので、まとめて登録しても次回は全問同じ日になる
   const settings = await getUserSettings(tag || null);
   const { nextRow } = scheduleNext(initialReviewState(now), grade, now, settings);
 
+  // id をこちらで決めておくと、項目・状態・記録を1回ずつの問い合わせで入れられる
+  const ids = titles.map(() => crypto.randomUUID());
+
+  const { error } = await supabase
+    .from("study_items")
+    .insert(titles.map((title, i) => ({ id: ids[i], user_id: user.id, title, tag: tag || null })));
+  if (error) throw new Error(error.message);
+
   const { error: stateError } = await supabase
     .from("study_review_states")
-    .insert({ item_id: item.id, user_id: user.id, ...nextRow });
+    .insert(ids.map((id) => ({ item_id: id, user_id: user.id, ...nextRow })));
   if (stateError) throw new Error(stateError.message);
 
-  const { error: logError } = await supabase.from("study_review_logs").insert({
-    item_id: item.id,
-    user_id: user.id,
-    rating: grade,
-    reviewed_at: now.toISOString(),
-    stability_after: nextRow.stability,
-    difficulty_after: nextRow.difficulty,
-    scheduled_days: nextRow.scheduled_days,
-  });
-  if (logError) throw new Error(logError.message);
+  const logIds = await insertLogs(
+    supabase,
+    ids.map((id) => ({
+      item_id: id,
+      user_id: user.id,
+      rating: grade,
+      reviewed_at: now.toISOString(),
+      stability_after: nextRow.stability,
+      difficulty_after: nextRow.difficulty,
+      scheduled_days: nextRow.scheduled_days,
+      prev_state: null,
+    })),
+  );
 
   revalidatePath("/");
 
   // 過去の日付に記録した場合は、いつの分として入ったかを明示する
   const solvedKey = toDayKey(now);
+  const what = titles.length === 1 ? titles[0] : `${titles.length}問`;
   const prefix =
     solvedKey === todayKey()
-      ? `${title} を登録しました。`
-      : `${title} を ${solvedKey} の記録として登録しました。`;
+      ? `${what} を登録しました。`
+      : `${what} を ${solvedKey} の記録として登録しました。`;
   const when = describeInterval(new Date(nextRow.due), new Date());
-  redirect(`/?added=${encodeURIComponent(`${prefix}次回は${when}です。`)}`);
+  // 1問だけなら、ホームの「直前の記録」から登録を取り消せるようにする
+  const undo = titles.length === 1 && logIds[0] ? `&undo=${logIds[0]}` : "";
+  redirect(`/?added=${encodeURIComponent(`${prefix}次回は${when}です。`)}${undo}`);
 }
 
-/** まだ解いていない問題を、復習待ちとして登録する */
+/** まだ解いていない問題を、復習待ちとして登録する(複数行ならまとめて) */
 export async function createItem(formData: FormData) {
   const supabase = await createClient();
   const {
@@ -81,24 +112,24 @@ export async function createItem(formData: FormData) {
   } = await supabase.auth.getUser();
   if (!user) throw new Error("認証されていません");
 
-  const title = String(formData.get("title") ?? "").trim();
+  const titles = titlesFrom(formData);
   const tag = String(formData.get("tag") ?? "").trim();
-  if (!title) redirect(`/?error=${encodeURIComponent("タイトルを入力してください")}`);
+  checkTitles(titles);
 
-  const { data: item, error } = await supabase
+  const ids = titles.map(() => crypto.randomUUID());
+  const { error } = await supabase
     .from("study_items")
-    .insert({ user_id: user.id, title, tag: tag || null })
-    .select("id")
-    .single();
+    .insert(titles.map((title, i) => ({ id: ids[i], user_id: user.id, title, tag: tag || null })));
   if (error) throw new Error(error.message);
 
   const { error: stateError } = await supabase
     .from("study_review_states")
-    .insert({ item_id: item.id, user_id: user.id, ...initialReviewState() });
+    .insert(ids.map((id) => ({ item_id: id, user_id: user.id, ...initialReviewState() })));
   if (stateError) throw new Error(stateError.message);
 
   revalidatePath("/");
-  redirect(`/?added=${encodeURIComponent(`${title} を登録しました。今日の復習に追加されています。`)}`);
+  const what = titles.length === 1 ? titles[0] : `${titles.length}問`;
+  redirect(`/?added=${encodeURIComponent(`${what} を登録しました。今日の復習に追加されています。`)}`);
 }
 
 /**

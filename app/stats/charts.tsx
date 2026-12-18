@@ -22,15 +22,13 @@ export function ChartStyles() {
         --ord-3: #2a78d6;
         --ord-4: #1c5cab;
       }
-      @media (prefers-color-scheme: dark) {
-        .viz {
-          --grid: #2f3d37;
-          --series-1: #3987e5;
-          --ord-1: #6da7ec;
-          --ord-2: #3987e5;
-          --ord-3: #256abf;
-          --ord-4: #184f95;
-        }
+      [data-theme="dark"] .viz {
+        --grid: #2f3d37;
+        --series-1: #3987e5;
+        --ord-1: #6da7ec;
+        --ord-2: #3987e5;
+        --ord-3: #256abf;
+        --ord-4: #184f95;
       }
     `}</style>
   );
