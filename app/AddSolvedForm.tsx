@@ -1,13 +1,23 @@
 import { todayKey } from "@/lib/date";
 import { AddRatingButtons } from "@/app/AddRatingButtons";
 import { addSolvedItem, createItem } from "@/app/items/actions";
+import { ExternalMark } from "@/app/ExternalMark";
 
 /**
  * 今日解いた問題を1アクションで登録するフォーム。
  * 評価ボタン自体が送信ボタンを兼ねている。
  * タイトルを複数行にすると、1行1問としてまとめて登録する。
  */
-export function AddSolvedForm({ tags, autoFocus = false }: { tags: string[]; autoFocus?: boolean }) {
+export function AddSolvedForm({
+  tags,
+  links = {},
+  autoFocus = false,
+}: {
+  tags: string[];
+  /** 科目ごとの演習サイト(設定で入れたもの)。ある科目だけボタンを並べる */
+  links?: Record<string, string>;
+  autoFocus?: boolean;
+}) {
   const today = todayKey();
 
   return (
@@ -18,6 +28,25 @@ export function AddSolvedForm({ tags, autoFocus = false }: { tags: string[]; aut
       <h2 className="mb-3 font-hand text-base text-ink-900 dark:text-ink-50">
         今日解いた問題を追加
       </h2>
+
+      {/* サイトで解く → 戻ってそのまま下に登録、の流れにするため登録欄の上に置く */}
+      {Object.keys(links).length > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <span className="text-xs text-ink-500 dark:text-ink-400">演習サイト</span>
+          {Object.entries(links).map(([t, url]) => (
+            <a
+              key={t}
+              href={url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-11 items-center gap-1 rounded-full border border-ink-300 px-3.5 text-xs text-ink-700 hover:bg-ink-100 sm:min-h-9 dark:border-ink-700 dark:text-ink-200 dark:hover:bg-ink-800"
+            >
+              {t}
+              <ExternalMark />
+            </a>
+          ))}
+        </div>
+      )}
 
       <div className="mb-3 flex flex-col gap-3 sm:flex-row">
         <div className="flex-1">

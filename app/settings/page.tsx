@@ -9,6 +9,7 @@ import {
   saveRetention,
   saveTagRetention,
   saveExamDates,
+  saveTagLinks,
   runOptimization,
   resetParameters,
   testOptimizer,
@@ -72,6 +73,7 @@ export default async function SettingsPage({
   const current = row?.request_retention ?? DEFAULT_SETTINGS.requestRetention;
   const tagRetention = row?.tag_retention ?? {};
   const examDates = row?.tag_exam_dates ?? {};
+  const tagLinks = row?.tag_links ?? {};
   const ready = trainable >= MIN_TRAINABLE_ITEMS;
   const progress = Math.min(100, Math.round((trainable / MIN_TRAINABLE_ITEMS) * 100));
   const optimized = Boolean(row?.fsrs_params);
@@ -221,6 +223,45 @@ export default async function SettingsPage({
               ))}
             </ul>
             <p className="mt-2 text-xs text-ink-400">空にすると試験日なしに戻ります。</p>
+
+            <button
+              type="submit"
+              className="mt-3 rounded-md bg-ink-900 px-4 py-2 text-sm font-medium text-white hover:bg-ink-700 dark:bg-ink-50 dark:text-ink-900 dark:hover:bg-ink-300"
+            >
+              保存
+            </button>
+          </form>
+        </section>
+      )}
+
+      {/* ---------- 演習サイト ---------- */}
+      {tags.length > 0 && (
+        <section className="mb-8 rounded-lg border border-ink-200 bg-white p-4 dark:border-ink-800 dark:bg-ink-950">
+          <h2 className="font-hand text-base text-ink-900 dark:text-ink-50">演習サイト</h2>
+          <p className="mt-1 text-xs text-ink-500 dark:text-ink-400">
+            いつも同じサイトで問題を解く科目は、URLを入れておくとホームから開けます。
+            登録欄の上にボタンが並び、復習カードの科目名を押しても開きます。
+          </p>
+
+          <form action={saveTagLinks} className="mt-4">
+            <ul className="divide-y divide-ink-100 dark:divide-ink-900">
+              {tags.map((t) => (
+                <li key={t} className="flex items-center gap-3 py-2">
+                  <span className="w-24 shrink-0 truncate text-sm text-ink-800 dark:text-ink-200">
+                    {t}
+                  </span>
+                  <input
+                    type="url"
+                    name={`link:${t}`}
+                    defaultValue={tagLinks[t] ?? ""}
+                    placeholder="https://"
+                    aria-label={`${t} の演習サイトのURL`}
+                    className="min-w-0 flex-1 rounded-md border border-ink-300 px-2 py-1 text-sm dark:border-ink-700 dark:bg-ink-900"
+                  />
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 text-xs text-ink-400">空にするとボタンは出なくなります。</p>
 
             <button
               type="submit"
