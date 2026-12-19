@@ -7,7 +7,7 @@ import { addSolvedItem, createItem } from "@/app/items/actions";
  * 評価ボタン自体が送信ボタンを兼ねている。
  * タイトルを複数行にすると、1行1問としてまとめて登録する。
  */
-export function AddSolvedForm({ tags }: { tags: string[] }) {
+export function AddSolvedForm({ tags, autoFocus = false }: { tags: string[]; autoFocus?: boolean }) {
   const today = todayKey();
 
   return (
@@ -30,6 +30,7 @@ export function AddSolvedForm({ tags }: { tags: string[] }) {
             name="title"
             required
             rows={1}
+            autoFocus={autoFocus}
             placeholder="例: 積分の応用問題 第3章"
             aria-describedby="new-title-hint"
             className="block max-h-48 min-h-[2.375rem] w-full resize-none rounded-md border border-ink-300 px-3 py-2 text-sm [field-sizing:content] dark:border-ink-700 dark:bg-ink-900"

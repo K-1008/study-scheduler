@@ -105,9 +105,9 @@ function Notice({ text, tone }: { text: string; tone: "ok" | "error" }) {
 export default async function HomePage({
   searchParams,
 }: {
-  searchParams: Promise<{ tag?: string; added?: string; error?: string; undo?: string }>;
+  searchParams: Promise<{ tag?: string; added?: string; error?: string; undo?: string; add?: string }>;
 }) {
-  const { tag, added, error, undo: undoParam } = await searchParams;
+  const { tag, added, error, undo: undoParam, add } = await searchParams;
   const [due, allItems, tags, suspended, settingsRow, recent, doneToday] = await Promise.all([
     getDueBuckets(tag),
     getActiveItems(),
@@ -189,7 +189,8 @@ export default async function HomePage({
         </ul>
       )}
 
-      <AddSolvedForm tags={tags} />
+      {/* ?add=1 はスケジュールアプリの「解いた問題を登録」から来たとき。入力欄にすぐ書けるようにする */}
+      <AddSolvedForm tags={tags} autoFocus={add === "1"} />
 
       <TagFilter tags={tags} active={tag} basePath="/" />
 
