@@ -153,3 +153,66 @@ html[data-stale] .needs-fresh {
     font-size: 16px;
   }
 }
+
+/*
+ * ブラウザの標準の見た目のまま出ていた部品を、アプリの見た目にそろえる。
+ * @layer base に置き、個別に付けた Tailwind のクラスのほうを優先させる。
+ */
+@layer base {
+  /* 日付の入力欄で開くカレンダーなどの選択中の色 */
+  :root {
+    accent-color: var(--mark-easy);
+  }
+
+  /* ラジオボタン: 紺(暗いときはチョーク)の丸 */
+  input[type="radio"] {
+    appearance: none;
+    flex-shrink: 0;
+    width: 1.125rem;
+    height: 1.125rem;
+    border: 1.5px solid var(--ink-400);
+    border-radius: 9999px;
+    background: transparent;
+    cursor: pointer;
+    transition: border-width 0.1s;
+  }
+  input[type="radio"]:checked {
+    border: 5px solid var(--ink-900);
+  }
+  [data-theme="dark"] input[type="radio"]:checked {
+    border-color: var(--ink-50);
+  }
+
+  /* 開け閉めできる見出し: ブラウザの黒い三角の代わりに細い矢印 */
+  summary {
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary::before {
+    content: "";
+    display: inline-block;
+    width: 0.4em;
+    height: 0.4em;
+    margin: 0 0.6em 0.12em 0.1em;
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    transform: rotate(-45deg);
+    transition: transform 0.15s;
+  }
+  details[open] > summary::before {
+    transform: rotate(45deg);
+  }
+
+  /* 日付・時刻の入力欄のカレンダーの印を、文字の色に合わせて控えめにする */
+  input[type="date"]::-webkit-calendar-picker-indicator,
+  input[type="time"]::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+    opacity: 0.55;
+  }
+  input[type="date"]::-webkit-calendar-picker-indicator:hover,
+  input[type="time"]::-webkit-calendar-picker-indicator:hover {
+    opacity: 1;
+  }
+}
