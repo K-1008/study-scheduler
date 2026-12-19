@@ -2,6 +2,7 @@ import { todayKey } from "@/lib/date";
 import { AddRatingButtons } from "@/app/AddRatingButtons";
 import { addSolvedItem, createItem } from "@/app/items/actions";
 import { ExternalMark } from "@/app/ExternalMark";
+import { TagCombobox } from "@/app/TagCombobox";
 
 /**
  * 今日解いた問題を1アクションで登録するフォーム。
@@ -72,18 +73,7 @@ export function AddSolvedForm({
           <label htmlFor="new-tag" className="sr-only">
             科目
           </label>
-          <input
-            id="new-tag"
-            name="tag"
-            list="tag-suggestions"
-            placeholder="科目(任意)"
-            className="w-full rounded-md border border-ink-300 px-3 py-2 text-sm dark:border-ink-700 dark:bg-ink-900"
-          />
-          <datalist id="tag-suggestions">
-            {tags.map((t) => (
-              <option key={t} value={t} />
-            ))}
-          </datalist>
+          <TagCombobox id="new-tag" tags={tags} placeholder="科目(任意)" className="px-3 py-2" />
         </div>
       </div>
 

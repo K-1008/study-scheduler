@@ -4,6 +4,7 @@ import { buildScheduler, DEFAULT_SETTINGS } from "@/lib/fsrs";
 import { MIN_TRAINABLE_ITEMS } from "@/lib/optimizer";
 import { createEmptyCard, Rating } from "ts-fsrs";
 import { ThemePicker } from "./ThemePicker";
+import { Select } from "@/app/Select";
 import { logout } from "@/app/login/actions";
 import {
   saveRetention,
@@ -168,19 +169,15 @@ export default async function SettingsPage({
                   <span className="min-w-0 flex-1 truncate text-sm text-ink-800 dark:text-ink-200">
                     {t}
                   </span>
-                  <select
+                  <Select
                     name={`tag:${t}`}
                     defaultValue={String(tagRetention[t] ?? "")}
-                    aria-label={`${t} の目標保持率`}
-                    className="shrink-0 rounded-md border border-ink-300 px-2 py-1 text-sm dark:border-ink-700 dark:bg-ink-900"
-                  >
-                    <option value="">全体設定に従う({current})</option>
-                    {TAG_CHOICES.map((c) => (
-                      <option key={c.value} value={c.value}>
-                        {c.label}({c.note})
-                      </option>
-                    ))}
-                  </select>
+                    ariaLabel={`${t} の目標保持率`}
+                    options={[
+                      { value: "", label: `全体設定に従う(${current})` },
+                      ...TAG_CHOICES.map((c) => ({ value: String(c.value), label: `${c.label}(${c.note})` })),
+                    ]}
+                  />
                 </li>
               ))}
             </ul>
