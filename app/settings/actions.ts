@@ -4,9 +4,13 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { isDayKey } from "@/lib/date";
+import { safeSiteUrl } from "@/lib/links";
 import { optimizeParameters, MIN_TRAINABLE_ITEMS, type RawLog } from "@/lib/optimizer";
 
 function tableHint(message: string) {
+  if (message.includes("tag_links")) {
+    return "演習サイトを保存する列がまだありません。supabase/migrations/0006_tag_links.sql を Supabase の SQL Editor で実行してください。";
+  }
   if (message.includes("tag_exam_dates")) {
     return "試験日を保存する列がまだありません。supabase/migrations/0005_undo_and_exam_dates.sql を Supabase の SQL Editor で実行してください。";
   }
@@ -236,6 +240,50 @@ export async function saveExamDates(formData: FormData) {
       count > 0
         ? `試験日を保存しました(${count}科目)。次に評価したときから、試験前日までに復習が来るよう調整されます。`
         : "試験日をすべて外しました。",
+    )}`,
+  );
+}
+
+/**
+ * 科目ごとの演習サイトをまとめて保存する。
+ *
+ * フォームは科目ごとに `link:<科目名>` という名前でURLを送る。
+ * 空は「サイトなし」で、その科目のキーを削除する。http/https 以外は受け付けない。
+ */
+export async function saveTagLinks(formData: FormData) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) throw new Error("認証されていません");
+
+  const links: Record<string, string> = {};
+  for (const [key, raw] of formData.entries()) {
+    if (!key.startsWith("link:")) continue;
+    const tag = key.slice(5);
+    if (typeof raw !== "string" || !raw.trim()) continue;
+    const url = safeSiteUrl(raw);
+    if (!url) {
+      redirect(
+        `/settings?error=${encodeURIComponent(`「${tag}」のURLは https:// から始まる形で入れてください`)}`,
+      );
+    }
+    links[tag] = url;
+  }
+
+  const { error } = await supabase.from("study_settings").upsert(
+    { user_id: user.id, tag_links: links, updated_at: new Date().toISOString() },
+    { onConflict: "user_id" },
+  );
+  if (error) redirect(`/settings?error=${encodeURIComponent(tableHint(error.message))}`);
+
+  revalidatePath("/settings");
+  revalidatePath("/");
+
+  const count = Object.keys(links).length;
+  redirect(
+    `/settings?saved=${encodeURIComponent(
+      count > 0 ? `演習サイトを保存しました(${count}科目)。` : "演習サイトをすべて外しました。",
     )}`,
   );
 }

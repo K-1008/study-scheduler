@@ -10,6 +10,7 @@ import { TagFilter } from "@/app/TagFilter";
 import { AddSolvedForm } from "@/app/AddSolvedForm";
 import { ItemRow } from "@/app/ItemRow";
 import { ReviewCard } from "@/app/ReviewCard";
+import { siteLinks } from "@/lib/links";
 import { reviewCountOf } from "@/lib/types";
 import { describeOverdue } from "@/lib/ratings";
 import {
@@ -119,6 +120,7 @@ export default async function HomePage({
   ]);
 
   const now = new Date();
+  const links = siteLinks(settingsRow?.tag_links);
 
   // 期限切れは「いま思い出せる確率」が低い順に並べる。期日の古さだけでなく、
   // 覚えの強さ(安定性)も効くので、忘れていそうなものから手を付けられる
@@ -190,7 +192,7 @@ export default async function HomePage({
       )}
 
       {/* ?add=1 はスケジュールアプリの「解いた問題を登録」から来たとき。入力欄にすぐ書けるようにする */}
-      <AddSolvedForm tags={tags} autoFocus={add === "1"} />
+      <AddSolvedForm tags={tags} links={links} autoFocus={add === "1"} />
 
       <TagFilter tags={tags} active={tag} basePath="/" />
 
@@ -213,6 +215,7 @@ export default async function HomePage({
                 item={item}
                 overdue
                 overdueLabel={describeOverdue(new Date(item.review_states!.due))}
+                siteUrl={item.tag ? links[item.tag] : undefined}
               />
             ))}
           </ul>
@@ -229,6 +232,7 @@ export default async function HomePage({
                     item={item}
                         overdue
                     overdueLabel={describeOverdue(new Date(item.review_states!.due))}
+                    siteUrl={item.tag ? links[item.tag] : undefined}
                   />
                 ))}
               </ul>
@@ -252,7 +256,7 @@ export default async function HomePage({
         ) : (
           <ul className="space-y-3">
             {due.today.map((item) => (
-              <ReviewCard key={item.id} item={item} />
+              <ReviewCard key={item.id} item={item} siteUrl={item.tag ? links[item.tag] : undefined} />
             ))}
           </ul>
         )}

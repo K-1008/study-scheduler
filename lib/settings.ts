@@ -11,6 +11,8 @@ export interface UserSettingsRow {
   tag_retention: Record<string, number> | null;
   /** 科目ごとの試験日。{"SPI": "2027-01-20"} の形。0005 のマイグレーション前は列が無い */
   tag_exam_dates?: Record<string, string> | null;
+  /** 科目ごとの演習サイト。{"E資格": "https://..."} の形。0006 のマイグレーション前は列が無い */
+  tag_links?: Record<string, string> | null;
 }
 
 /** 試験までこの日数を切ったら、その科目の目標保持率を引き上げる */
