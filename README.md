@@ -4,7 +4,17 @@
 
 公開URL: https://study-scheduler-lemon.vercel.app (PC・スマホ・iPadのブラウザで使える。PWA対応)
 
-<!-- 撮影したら有効にする: ![ホーム画面](docs/images/home.png) -->
+![ホーム画面(PC)](docs/images/home.png)
+
+| 記録(統計) | カレンダー |
+|---|---|
+| ![記録画面](docs/images/stats.png) | ![カレンダー画面](docs/images/calendar.png) |
+
+| スマホ | ダークモード |
+|---|---|
+| <img src="docs/images/mobile.png" alt="スマホの表示" width="260"> | ![ダークモード](docs/images/dark.png) |
+
+※ 画面の内容はサンプルデータです。
 
 ## 概要
 
