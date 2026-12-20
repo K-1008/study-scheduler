@@ -179,3 +179,12 @@ PCだけで使うなら`npm run dev`のままでよい。外出先やベッド�
 
 **唯一の実務的な注意点**: Supabaseの無料プロジェクトは**1週間まったくアクセスがないと自動的に一時停止**される。試験明けや長期休みで放置すると起きる。データが消えるわけではなく、ダッシュボードから復帰ボタンを押せば戻る。
 
+
+## デモ用アカウント
+
+README に載せているデモ用アカウントのデータは、`supabase/demo/reset_demo.sql` で入れている。
+
+1. Supabase の **Authentication > Users > Add user** で `demo@example.com` を作る(**Auto Confirm User** にチェック。パスワードは何でもよい)
+2. SQL Editor で `supabase/demo/reset_demo.sql` を全文貼り付けて Run する
+
+これでサンプルデータが入り、毎朝4時5分(日本時間)に pg_cron で元に戻るようになる。パスワードを変えられていても、そのときに戻る。データを作り直したいときは `node supabase/demo/generate.mjs > supabase/demo/reset_demo.sql` で生成し直す。

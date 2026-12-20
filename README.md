@@ -4,6 +4,14 @@
 
 公開URL: https://study-scheduler-lemon.vercel.app (PC・スマホ・iPadのブラウザで使える。PWA対応)
 
+デモ用アカウント(サンプルデータ入り):
+
+| メール | パスワード |
+|---|---|
+| `demo@example.com` | `demo-study-2026` |
+
+自由に操作してかまいません。データは毎朝4時(日本時間)に元の状態へ戻ります。
+
 ![ホーム画面(PC)](docs/images/home.png)
 
 | 記録(統計) | カレンダー |
