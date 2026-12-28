@@ -5,9 +5,13 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { isDayKey } from "@/lib/date";
 import { safeSiteUrl } from "@/lib/links";
+import { getUserSettingsRow, SUBJECT_MAX } from "@/lib/settings";
 import { optimizeParameters, MIN_TRAINABLE_ITEMS, type RawLog } from "@/lib/optimizer";
 
 function tableHint(message: string) {
+  if (message.includes("subjects")) {
+    return "科目の一覧を保存する列がまだありません。supabase/migrations/0007_subjects.sql を Supabase の SQL Editor で実行してください。";
+  }
   if (message.includes("tag_links")) {
     return "演習サイトを保存する列がまだありません。supabase/migrations/0006_tag_links.sql を Supabase の SQL Editor で実行してください。";
   }
@@ -41,50 +45,6 @@ export async function saveRetention(formData: FormData) {
   revalidatePath("/");
   redirect(
     `/settings?saved=${encodeURIComponent(`目標保持率を ${value} に変更しました。次回以降の復習から適用されます。`)}`,
-  );
-}
-
-/**
- * 科目ごとの目標保持率をまとめて保存する。
- *
- * フォームは科目ごとに `tag:<科目名>` という名前で値を送る。
- * 空文字は「全体設定に従う」で、その科目のキーを削除する。
- */
-export async function saveTagRetention(formData: FormData) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) throw new Error("認証されていません");
-
-  const tagRetention: Record<string, number> = {};
-  for (const [key, raw] of formData.entries()) {
-    if (!key.startsWith("tag:")) continue;
-    const tag = key.slice(4);
-    const value = Number(raw);
-    if (!raw || !Number.isFinite(value)) continue; // 空 = 全体設定に従う
-    if (value <= 0.7 || value > 0.99) {
-      redirect(`/settings?error=${encodeURIComponent(`「${tag}」の保持率が範囲外です`)}`);
-    }
-    tagRetention[tag] = value;
-  }
-
-  const { error } = await supabase.from("study_settings").upsert(
-    { user_id: user.id, tag_retention: tagRetention, updated_at: new Date().toISOString() },
-    { onConflict: "user_id" },
-  );
-  if (error) redirect(`/settings?error=${encodeURIComponent(tableHint(error.message))}`);
-
-  revalidatePath("/settings");
-  revalidatePath("/");
-
-  const count = Object.keys(tagRetention).length;
-  redirect(
-    `/settings?saved=${encodeURIComponent(
-      count === 0
-        ? "科目ごとの設定をすべて解除しました。全体設定に従います。"
-        : `${count}科目に個別の保持率を設定しました。次回以降の復習から適用されます。`,
-    )}`,
   );
 }
 
@@ -205,85 +165,164 @@ export async function resetParameters() {
   redirect(`/settings?saved=${encodeURIComponent("既定のパラメータに戻しました。")}`);
 }
 
-/**
- * 科目ごとの試験日をまとめて保存する。
- *
- * フォームは科目ごとに `exam:<科目名>` という名前で "YYYY-MM-DD" を送る。
- * 空は「試験日なし」で、その科目のキーを削除する。
- * 試験日が近い科目は、目標保持率の引き上げと前日までの復習が自動でかかる(lib/settings.ts)。
- */
-export async function saveExamDates(formData: FormData) {
+const back = (kind: "saved" | "error", text: string) =>
+  redirect(`/settings?${kind}=${encodeURIComponent(text)}#subjects`);
+
+/** 科目名を整える。空や長すぎるものは null */
+function cleanSubject(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const t = raw.trim().replace(/\s+/g, " ");
+  return t && t.length <= SUBJECT_MAX ? t : null;
+}
+
+/** {科目: 値} の科目名を付け替える(付け替え先にすでに値があればそちらを残す) */
+function renameKey<T>(map: Record<string, T> | null | undefined, from: string, to: string): Record<string, T> {
+  const out = { ...(map ?? {}) };
+  if (from in out) {
+    if (!(to in out)) out[to] = out[from];
+    delete out[from];
+  }
+  return out;
+}
+
+async function requireUser() {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) throw new Error("認証されていません");
+  return { supabase, user };
+}
 
-  const examDates: Record<string, string> = {};
-  for (const [key, raw] of formData.entries()) {
-    if (!key.startsWith("exam:")) continue;
-    if (isDayKey(raw)) examDates[key.slice(5)] = raw;
-  }
+/** 科目を追加する。問題がまだ無くても、登録の候補や設定の欄に出るようになる */
+export async function addSubject(formData: FormData) {
+  const { supabase, user } = await requireUser();
+  const name = cleanSubject(formData.get("subject"));
+  if (!name) back("error", `科目名は1〜${SUBJECT_MAX}文字で入れてください`);
+
+  const row = await getUserSettingsRow();
+  const subjects = row?.subjects ?? [];
+  if (subjects.includes(name!)) back("error", `「${name}」はもうあります`);
 
   const { error } = await supabase.from("study_settings").upsert(
-    { user_id: user.id, tag_exam_dates: examDates, updated_at: new Date().toISOString() },
+    { user_id: user.id, subjects: [...subjects, name!], updated_at: new Date().toISOString() },
     { onConflict: "user_id" },
   );
-  if (error) redirect(`/settings?error=${encodeURIComponent(tableHint(error.message))}`);
+  if (error) back("error", tableHint(error.message));
 
   revalidatePath("/settings");
   revalidatePath("/");
+  back("saved", `科目「${name}」を追加しました。`);
+}
 
-  const count = Object.keys(examDates).length;
-  redirect(
-    `/settings?saved=${encodeURIComponent(
-      count > 0
-        ? `試験日を保存しました(${count}科目)。次に評価したときから、試験前日までに復習が来るよう調整されます。`
-        : "試験日をすべて外しました。",
-    )}`,
+/**
+ * 科目ごとの設定(名前・目標保持率・試験日・演習サイト)をまとめて保存する。
+ *
+ * フォームは科目ごとに `name:<科目>` `ret:<科目>` `exam:<科目>` `link:<科目>` を送る。
+ * 保持率・試験日・サイトは空ならその科目のキーを消す(全体設定に従う・なし)。
+ * 名前を変えた科目は、問題(停止中も)の科目名と各設定も新しい名前に移す。
+ * 付け替え先がすでにある科目なら、問題はそちらにまとまる。
+ */
+export async function saveSubjects(formData: FormData) {
+  const { supabase, user } = await requireUser();
+  const row = await getUserSettingsRow();
+
+  const olds = formData.getAll("subject").filter((v): v is string => typeof v === "string");
+  const retention: Record<string, number> = { ...(row?.tag_retention ?? {}) };
+  const exams: Record<string, string> = { ...(row?.tag_exam_dates ?? {}) };
+  const links: Record<string, string> = { ...(row?.tag_links ?? {}) };
+  const renames: [string, string][] = [];
+
+  for (const t of olds) {
+    const ret = formData.get(`ret:${t}`);
+    const value = Number(ret);
+    if (!ret || !Number.isFinite(value)) delete retention[t];
+    else if (value <= 0.7 || value > 0.99) back("error", `「${t}」の保持率が範囲外です`);
+    else retention[t] = value;
+
+    const exam = formData.get(`exam:${t}`);
+    if (isDayKey(exam)) exams[t] = exam;
+    else delete exams[t];
+
+    const link = formData.get(`link:${t}`);
+    if (typeof link === "string" && link.trim()) {
+      const url = safeSiteUrl(link);
+      if (!url) back("error", `「${t}」のURLは https:// から始まる形で入れてください`);
+      links[t] = url!;
+    } else delete links[t];
+
+    const rawName = formData.get(`name:${t}`);
+    if (rawName === null) continue;
+    const name = cleanSubject(rawName);
+    if (!name) back("error", `「${t}」の新しい名前は1〜${SUBJECT_MAX}文字で入れてください`);
+    if (name !== t) renames.push([t, name!]);
+  }
+
+  let r = retention, e = exams, l = links;
+  let subjects = [...(row?.subjects ?? [])];
+  for (const [from, to] of renames) {
+    // 問題の科目名を付け替える(停止中の問題も)。RLS で自分の問題だけが変わる
+    const { error } = await supabase.from("study_items").update({ tag: to }).eq("tag", from);
+    if (error) back("error", error.message);
+    r = renameKey(r, from, to);
+    e = renameKey(e, from, to);
+    l = renameKey(l, from, to);
+    subjects = subjects.map((s) => (s === from ? to : s));
+  }
+  subjects = [...new Set(subjects)];
+
+  const { error } = await supabase.from("study_settings").upsert(
+    {
+      user_id: user.id,
+      tag_retention: r,
+      tag_exam_dates: e,
+      tag_links: l,
+      // 列が無い DB(0007 前)では、名前を変えたときだけ送る
+      ...(renames.length > 0 && row?.subjects !== undefined ? { subjects } : {}),
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "user_id" },
+  );
+  if (error) back("error", tableHint(error.message));
+
+  revalidatePath("/", "layout");
+  back(
+    "saved",
+    renames.length > 0
+      ? `保存しました。${renames.map(([a, b]) => `「${a}」→「${b}」`).join("、")}に名前を変えました。`
+      : "科目の設定を保存しました。次回以降の復習から適用されます。",
   );
 }
 
 /**
- * 科目ごとの演習サイトをまとめて保存する。
- *
- * フォームは科目ごとに `link:<科目名>` という名前でURLを送る。
- * 空は「サイトなし」で、その科目のキーを削除する。http/https 以外は受け付けない。
+ * 科目を一覧から消す。問題は消さず、科目名だけを外す(停止中の問題も)。
+ * 保持率・試験日・演習サイトの設定も消える。
  */
-export async function saveTagLinks(formData: FormData) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) throw new Error("認証されていません");
+export async function removeSubject(subject: string) {
+  const { supabase, user } = await requireUser();
+  const row = await getUserSettingsRow();
 
-  const links: Record<string, string> = {};
-  for (const [key, raw] of formData.entries()) {
-    if (!key.startsWith("link:")) continue;
-    const tag = key.slice(5);
-    if (typeof raw !== "string" || !raw.trim()) continue;
-    const url = safeSiteUrl(raw);
-    if (!url) {
-      redirect(
-        `/settings?error=${encodeURIComponent(`「${tag}」のURLは https:// から始まる形で入れてください`)}`,
-      );
-    }
-    links[tag] = url;
-  }
+  const { error: itemError } = await supabase.from("study_items").update({ tag: null }).eq("tag", subject);
+  if (itemError) back("error", itemError.message);
 
+  const drop = <T,>(m: Record<string, T> | null | undefined) => {
+    const out = { ...(m ?? {}) };
+    delete out[subject];
+    return out;
+  };
   const { error } = await supabase.from("study_settings").upsert(
-    { user_id: user.id, tag_links: links, updated_at: new Date().toISOString() },
+    {
+      user_id: user.id,
+      tag_retention: drop(row?.tag_retention),
+      tag_exam_dates: drop(row?.tag_exam_dates),
+      tag_links: drop(row?.tag_links),
+      ...(row?.subjects !== undefined ? { subjects: (row.subjects ?? []).filter((s) => s !== subject) } : {}),
+      updated_at: new Date().toISOString(),
+    },
     { onConflict: "user_id" },
   );
-  if (error) redirect(`/settings?error=${encodeURIComponent(tableHint(error.message))}`);
+  if (error) back("error", tableHint(error.message));
 
-  revalidatePath("/settings");
-  revalidatePath("/");
-
-  const count = Object.keys(links).length;
-  redirect(
-    `/settings?saved=${encodeURIComponent(
-      count > 0 ? `演習サイトを保存しました(${count}科目)。` : "演習サイトをすべて外しました。",
-    )}`,
-  );
+  revalidatePath("/", "layout");
+  back("saved", `科目「${subject}」を一覧から外しました。`);
 }

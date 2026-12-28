@@ -1,5 +1,6 @@
-import { EXAM_BOOST_DAYS, EXAM_BOOST_RETENTION, getUserSettingsRow } from "@/lib/settings";
-import { getTrainableItemCount, getTags } from "@/lib/queries";
+import { EXAM_BOOST_DAYS, EXAM_BOOST_RETENTION, getUserSettingsRow, mergeSubjects, SUBJECT_MAX } from "@/lib/settings";
+import { getActiveItems, getSuspendedItems, getTrainableItemCount } from "@/lib/queries";
+import { RemoveSubjectButton } from "./RemoveSubjectButton";
 import { buildScheduler, DEFAULT_SETTINGS } from "@/lib/fsrs";
 import { MIN_TRAINABLE_ITEMS } from "@/lib/optimizer";
 import { createEmptyCard, Rating } from "ts-fsrs";
@@ -8,9 +9,8 @@ import { Select } from "@/app/Select";
 import { logout } from "@/app/login/actions";
 import {
   saveRetention,
-  saveTagRetention,
-  saveExamDates,
-  saveTagLinks,
+  addSubject,
+  saveSubjects,
   runOptimization,
   resetParameters,
   testOptimizer,
@@ -65,11 +65,20 @@ export default async function SettingsPage({
   searchParams: Promise<{ saved?: string; error?: string }>;
 }) {
   const { saved, error } = await searchParams;
-  const [row, trainable, tags] = await Promise.all([
+  const [row, trainable, active, suspended] = await Promise.all([
     getUserSettingsRow(),
     getTrainableItemCount(),
-    getTags(),
+    getActiveItems(),
+    getSuspendedItems(),
   ]);
+  // 科目ごとの問題の数(停止中も)。外すときの確認に出す
+  const counts = new Map<string, number>();
+  for (const item of [...active, ...suspended]) {
+    if (item.tag) counts.set(item.tag, (counts.get(item.tag) ?? 0) + 1);
+  }
+  // 停止中の問題だけの科目は、今までどおり出さない(試験が終わった科目で一覧が埋まらないように)
+  const activeTags = [...new Set(active.flatMap((i) => (i.tag ? [i.tag] : [])))];
+  const subjects = mergeSubjects(activeTags, row);
 
   const current = row?.request_retention ?? DEFAULT_SETTINGS.requestRetention;
   const tagRetention = row?.tag_retention ?? {};
@@ -145,42 +154,104 @@ export default async function SettingsPage({
         </p>
       </section>
 
-      {/* ---------- 科目ごとの保持率 ---------- */}
-      {tags.length > 0 && (
-        <section className="mb-8 rounded-lg border border-ink-200 bg-white p-4 dark:border-ink-800 dark:bg-ink-950">
-          <h2 className="font-hand text-base text-ink-900 dark:text-ink-50">
-            科目ごとの目標保持率
-          </h2>
-          <p className="mt-1 text-xs text-ink-500 dark:text-ink-400">
-            試験が近い科目だけ高くすると、その科目の復習間隔が短くなり優先的に出題されます。
-            設定しない科目は上の全体設定に従います。
-          </p>
-          <p className="mt-2 rounded-md bg-ink-50 px-3 py-2 text-xs text-ink-600 dark:bg-ink-900 dark:text-ink-300">
-            <span className="font-medium">数週間先の試験に向けて詰めるなら 0.97 以上。</span>
-            試験まで23日として復習が回る回数を計算すると、0.90 と 0.95 はどちらも3回で差が出ません。
-            0.97 で4回、0.99 で7回になります。下の「試験日」を入れておけば、試験の
-            {EXAM_BOOST_DAYS}日前から自動で 0.97 以上になります。試験が終わったら科目ごと停止してください。
-          </p>
+      {/* ---------- 科目(追加・名前・保持率・試験日・演習サイトを1か所で) ---------- */}
+      <section
+        id="subjects"
+        className="mb-8 scroll-mt-4 rounded-lg border border-ink-200 bg-white p-4 dark:border-ink-800 dark:bg-ink-950"
+      >
+        <h2 className="font-hand text-base text-ink-900 dark:text-ink-50">科目</h2>
+        <p className="mt-1 text-xs text-ink-500 dark:text-ink-400">
+          問題がまだ無い科目も、ここで先に追加できます。追加した科目は問題を登録するときの候補に出ます。
+        </p>
 
-          <form action={saveTagRetention} className="mt-4">
+        <form action={addSubject} className="mt-3 flex gap-2">
+          <input
+            name="subject"
+            required
+            maxLength={SUBJECT_MAX}
+            placeholder="新しい科目名"
+            aria-label="新しい科目名"
+            className="min-w-0 flex-1 rounded-md border border-ink-300 px-3 py-2 text-sm dark:border-ink-700 dark:bg-ink-900"
+          />
+          <button
+            type="submit"
+            className="shrink-0 rounded-md bg-ink-900 px-4 py-2 text-sm font-medium text-white hover:bg-ink-700 dark:bg-ink-50 dark:text-ink-900 dark:hover:bg-ink-300"
+          >
+            追加
+          </button>
+        </form>
+
+        {subjects.length > 0 && (
+          <form action={saveSubjects} className="mt-5">
+            <details className="mb-3 text-xs text-ink-500 dark:text-ink-400">
+              <summary className="cursor-pointer select-none">各項目の説明</summary>
+              <ul className="mt-2 space-y-1.5 rounded-md bg-ink-50 px-3 py-2 text-ink-600 dark:bg-ink-900 dark:text-ink-300">
+                <li>
+                  <span className="font-medium">保持率</span>: 試験が近い科目だけ高くすると、その科目の復習間隔が短くなります。
+                  数週間先の試験に向けて詰めるなら 0.97 以上(0.90 と 0.95 は試験まで23日だとどちらも3回で差が出ません)。
+                </li>
+                <li>
+                  <span className="font-medium">試験日</span>: {EXAM_BOOST_DAYS}日前から保持率を自動で {EXAM_BOOST_RETENTION}{" "}
+                  以上に上げ、試験の前日までにどの問題も一度は復習が来るようにします。
+                </li>
+                <li>
+                  <span className="font-medium">演習サイト</span>: URLを入れるとホームの登録欄の上と、復習カードの科目名から開けます。
+                </li>
+                <li>名前を変えると、その科目の問題(停止中も)と設定が新しい名前に移ります。</li>
+              </ul>
+            </details>
+
             <ul className="divide-y divide-ink-100 dark:divide-ink-900">
-              {tags.map((t) => (
-                <li key={t} className="flex items-center justify-between gap-3 py-2">
-                  <span className="min-w-0 flex-1 truncate text-sm text-ink-800 dark:text-ink-200">
-                    {t}
-                  </span>
-                  <Select
-                    name={`tag:${t}`}
-                    defaultValue={String(tagRetention[t] ?? "")}
-                    ariaLabel={`${t} の目標保持率`}
-                    options={[
-                      { value: "", label: `全体設定に従う(${current})` },
-                      ...TAG_CHOICES.map((c) => ({ value: String(c.value), label: `${c.label}(${c.note})` })),
-                    ]}
-                  />
+              {subjects.map((t) => (
+                <li key={t} className="space-y-2 py-3">
+                  <input type="hidden" name="subject" value={t} />
+                  <div className="flex items-center gap-2">
+                    <input
+                      name={`name:${t}`}
+                      defaultValue={t}
+                      required
+                      maxLength={SUBJECT_MAX}
+                      aria-label={`${t} の名前`}
+                      className="min-w-0 flex-1 rounded-md border border-transparent px-2 py-1 text-sm font-medium text-ink-900 hover:border-ink-200 focus:border-ink-300 dark:text-ink-50 dark:hover:border-ink-700 dark:focus:border-ink-600 dark:bg-transparent"
+                    />
+                    <span className="shrink-0 text-xs tabular-nums text-ink-400">{counts.get(t) ?? 0}件</span>
+                    <RemoveSubjectButton subject={t} count={counts.get(t) ?? 0} />
+                  </div>
+                  <div className="grid gap-2 pl-2 sm:grid-cols-[auto_auto_1fr] sm:items-center">
+                    <Select
+                      name={`ret:${t}`}
+                      defaultValue={String(tagRetention[t] ?? "")}
+                      ariaLabel={`${t} の目標保持率`}
+                      options={[
+                        { value: "", label: `保持率: 全体(${current})` },
+                        ...TAG_CHOICES.map((c) => ({ value: String(c.value), label: `保持率 ${c.label}(${c.note})` })),
+                      ]}
+                    />
+                    <label className="flex items-center gap-2 text-xs text-ink-500 dark:text-ink-400">
+                      試験日
+                      <input
+                        type="date"
+                        name={`exam:${t}`}
+                        defaultValue={examDates[t] ?? ""}
+                        aria-label={`${t} の試験日`}
+                        className="rounded-md border border-ink-300 px-2 py-1 text-sm text-ink-900 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-50"
+                      />
+                    </label>
+                    <input
+                      type="url"
+                      name={`link:${t}`}
+                      defaultValue={tagLinks[t] ?? ""}
+                      placeholder="演習サイト https://"
+                      aria-label={`${t} の演習サイトのURL`}
+                      className="min-w-0 rounded-md border border-ink-300 px-2 py-1 text-sm dark:border-ink-700 dark:bg-ink-900"
+                    />
+                  </div>
                 </li>
               ))}
             </ul>
+            <p className="mt-2 text-xs text-ink-400">
+              空にした所は「全体に従う」「試験日なし」「サイトなし」に戻ります。
+            </p>
 
             <button
               type="submit"
@@ -189,86 +260,8 @@ export default async function SettingsPage({
               保存
             </button>
           </form>
-        </section>
-      )}
-
-      {/* ---------- 試験日 ---------- */}
-      {tags.length > 0 && (
-        <section className="mb-8 rounded-lg border border-ink-200 bg-white p-4 dark:border-ink-800 dark:bg-ink-950">
-          <h2 className="font-hand text-base text-ink-900 dark:text-ink-50">試験日</h2>
-          <p className="mt-1 text-xs text-ink-500 dark:text-ink-400">
-            試験日を入れた科目は、{EXAM_BOOST_DAYS}日前から目標保持率を自動で{" "}
-            {EXAM_BOOST_RETENTION} 以上に上げ、次回の復習が試験日を越えるときは前日に寄せます。
-            どの問題も試験の前日までに一度は見直せます。
-          </p>
-
-          <form action={saveExamDates} className="mt-4">
-            <ul className="divide-y divide-ink-100 dark:divide-ink-900">
-              {tags.map((t) => (
-                <li key={t} className="flex items-center justify-between gap-3 py-2">
-                  <span className="min-w-0 flex-1 truncate text-sm text-ink-800 dark:text-ink-200">
-                    {t}
-                  </span>
-                  <input
-                    type="date"
-                    name={`exam:${t}`}
-                    defaultValue={examDates[t] ?? ""}
-                    aria-label={`${t} の試験日`}
-                    className="shrink-0 rounded-md border border-ink-300 px-2 py-1 text-sm dark:border-ink-700 dark:bg-ink-900"
-                  />
-                </li>
-              ))}
-            </ul>
-            <p className="mt-2 text-xs text-ink-400">空にすると試験日なしに戻ります。</p>
-
-            <button
-              type="submit"
-              className="mt-3 rounded-md bg-ink-900 px-4 py-2 text-sm font-medium text-white hover:bg-ink-700 dark:bg-ink-50 dark:text-ink-900 dark:hover:bg-ink-300"
-            >
-              保存
-            </button>
-          </form>
-        </section>
-      )}
-
-      {/* ---------- 演習サイト ---------- */}
-      {tags.length > 0 && (
-        <section className="mb-8 rounded-lg border border-ink-200 bg-white p-4 dark:border-ink-800 dark:bg-ink-950">
-          <h2 className="font-hand text-base text-ink-900 dark:text-ink-50">演習サイト</h2>
-          <p className="mt-1 text-xs text-ink-500 dark:text-ink-400">
-            いつも同じサイトで問題を解く科目は、URLを入れておくとホームから開けます。
-            登録欄の上にボタンが並び、復習カードの科目名を押しても開きます。
-          </p>
-
-          <form action={saveTagLinks} className="mt-4">
-            <ul className="divide-y divide-ink-100 dark:divide-ink-900">
-              {tags.map((t) => (
-                <li key={t} className="flex items-center gap-3 py-2">
-                  <span className="w-24 shrink-0 truncate text-sm text-ink-800 dark:text-ink-200">
-                    {t}
-                  </span>
-                  <input
-                    type="url"
-                    name={`link:${t}`}
-                    defaultValue={tagLinks[t] ?? ""}
-                    placeholder="https://"
-                    aria-label={`${t} の演習サイトのURL`}
-                    className="min-w-0 flex-1 rounded-md border border-ink-300 px-2 py-1 text-sm dark:border-ink-700 dark:bg-ink-900"
-                  />
-                </li>
-              ))}
-            </ul>
-            <p className="mt-2 text-xs text-ink-400">空にするとボタンは出なくなります。</p>
-
-            <button
-              type="submit"
-              className="mt-3 rounded-md bg-ink-900 px-4 py-2 text-sm font-medium text-white hover:bg-ink-700 dark:bg-ink-50 dark:text-ink-900 dark:hover:bg-ink-300"
-            >
-              保存
-            </button>
-          </form>
-        </section>
-      )}
+        )}
+      </section>
 
       {/* ---------- 個人最適化 ---------- */}
       <section className="rounded-lg border border-ink-200 bg-white p-4 dark:border-ink-800 dark:bg-ink-950">

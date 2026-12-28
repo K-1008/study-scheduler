@@ -16,6 +16,7 @@ import { describeOverdue } from "@/lib/ratings";
 import {
   EXAM_BOOST_DAYS,
   getUserSettingsRow,
+  mergeSubjects,
   settingsForTag,
   upcomingExamDay,
 } from "@/lib/settings";
@@ -121,6 +122,8 @@ export default async function HomePage({
 
   const now = new Date();
   const links = siteLinks(settingsRow?.tag_links);
+  // 入力欄の候補には、設定画面で追加しただけの科目も出す(絞り込みは問題のある科目だけ)
+  const subjects = mergeSubjects(tags, settingsRow);
 
   // 期限切れは「いま思い出せる確率」が低い順に並べる。期日の古さだけでなく、
   // 覚えの強さ(安定性)も効くので、忘れていそうなものから手を付けられる
@@ -192,7 +195,7 @@ export default async function HomePage({
       )}
 
       {/* ?add=1 はスケジュールアプリの「解いた問題を登録」から来たとき。入力欄にすぐ書けるようにする */}
-      <AddSolvedForm tags={tags} links={links} autoFocus={add === "1"} />
+      <AddSolvedForm tags={subjects} links={links} autoFocus={add === "1"} />
 
       <TagFilter tags={tags} active={tag} basePath="/" />
 
@@ -290,7 +293,7 @@ export default async function HomePage({
             {scheduled.map((item) => (
               <ItemRow
                 key={item.id}
-                tags={tags}
+                tags={subjects}
                 item={{
                   id: item.id,
                   title: item.title,
@@ -326,7 +329,7 @@ export default async function HomePage({
             {suspended.map((item) => (
               <ItemRow
                 key={item.id}
-                tags={tags}
+                tags={subjects}
                 suspended
                 item={{
                   id: item.id,

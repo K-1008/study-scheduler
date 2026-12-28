@@ -41,7 +41,10 @@ export async function getSuspendedItems(): Promise<ItemWithReviewState[]> {
   return (data ?? []) as unknown as ItemWithReviewState[];
 }
 
-/** 登録されているタグの一覧(重複なし・五十音順) */
+/**
+ * 問題に付いているタグの一覧(重複なし・五十音順)。絞り込みに使う。
+ * 設定画面で追加しただけの科目も含めるときは lib/settings.ts の mergeSubjects を通す。
+ */
 export async function getTags(): Promise<string[]> {
   const items = await getActiveItems();
   const tags = new Set<string>();

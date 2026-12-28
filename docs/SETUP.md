@@ -43,7 +43,7 @@
 5. `Success. No rows returned` と表示されれば成功
 
 続けて `supabase/migrations/0005_undo_and_exam_dates.sql` も同じ手順で実行する(評価の取り消しと試験日のための列・ポリシーを足す)。
-さらに `supabase/migrations/0006_tag_links.sql` も実行する(科目ごとの演習サイトの列を足す)。
+さらに `supabase/migrations/0006_tag_links.sql` も実行する(科目ごとの演習サイトの列を足す)。続けて `supabase/migrations/0007_subjects.sql` も実行する(問題の無い科目を設定画面で先に追加できるようにする列を足す)。
 
 何度実行しても同じ結果になるので、途中で失敗したら流し直してよい。`0001`〜`0003` は、スケジュール管理アプリとプロジェクトをまとめる前の記録として残しているもので、新しく実行する必要はない。
 
@@ -67,7 +67,7 @@
 以前は復習アプリ専用のプロジェクトを使っていた。そこからデータを移す手順は次のとおり(`supabase/move/`)。
 
 1. **古いプロジェクト**の SQL Editor で `1_export_from_old.sql` を実行し、結果の1セルをコピーする(読むだけで何も変えない)
-2. **新しいプロジェクト**で `0004_shared_project.sql` ・`0005_undo_and_exam_dates.sql`・`0006_tag_links.sql` を実行して表を作る
+2. **新しいプロジェクト**で `0004_shared_project.sql` ・`0005_undo_and_exam_dates.sql`・`0006_tag_links.sql`・`0007_subjects.sql` を実行して表を作る
 3. 新しいプロジェクトの SQL Editor に `2_import_to_shared.sql` を貼り、メールアドレスと、手順1でコピーした結果の2か所を書き換えて実行する
 4. 最後に出る件数が、古いプロジェクトの件数と同じなら完了
 

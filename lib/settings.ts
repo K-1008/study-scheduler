@@ -13,6 +13,18 @@ export interface UserSettingsRow {
   tag_exam_dates?: Record<string, string> | null;
   /** 科目ごとの演習サイト。{"E資格": "https://..."} の形。0006 のマイグレーション前は列が無い */
   tag_links?: Record<string, string> | null;
+  /** 設定画面で追加した科目(問題がまだ無いものも)。0007 のマイグレーション前は列が無い */
+  subjects?: string[] | null;
+}
+
+/** 科目名の長さの上限 */
+export const SUBJECT_MAX = 40;
+
+/** 問題に付いている科目と、設定画面で追加した科目をあわせた一覧(重複なし・五十音順) */
+export function mergeSubjects(itemTags: string[], row: UserSettingsRow | null): string[] {
+  const all = new Set(itemTags);
+  for (const s of row?.subjects ?? []) if (typeof s === "string" && s.trim()) all.add(s);
+  return [...all].sort((a, b) => a.localeCompare(b, "ja"));
 }
 
 /** 試験までこの日数を切ったら、その科目の目標保持率を引き上げる */
