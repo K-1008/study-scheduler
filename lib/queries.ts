@@ -1,4 +1,6 @@
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
+import { fetchAll } from "@/lib/fetch-all";
 import type { ItemWithReviewState, ReviewLogRow } from "@/lib/types";
 import { toDayKey, todayKey, shiftDayKey, isDueBy, dayStartOf } from "@/lib/date";
 import { countTrainableItems, type RawLog } from "@/lib/optimizer";
@@ -16,29 +18,32 @@ const ITEM_SELECT =
  * この関数を経由するので、ここで除外すれば復習・カレンダー・統計・
  * タグ一覧のすべてから停止項目が一括で外れる。
  */
-export async function getActiveItems(): Promise<ItemWithReviewState[]> {
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("study_items")
-    .select(ITEM_SELECT)
-    .eq("is_archived", false)
-    .order("created_at", { ascending: false });
+export const getActiveItems = cache(async (): Promise<ItemWithReviewState[]> => fetchItems(false));
 
-  if (error) throw new Error(error.message);
-  return (data ?? []) as unknown as ItemWithReviewState[];
-}
 
 /** 停止中の項目。再開・削除のための一覧に使う */
 export async function getSuspendedItems(): Promise<ItemWithReviewState[]> {
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("study_items")
-    .select(ITEM_SELECT)
-    .eq("is_archived", true)
-    .order("created_at", { ascending: false });
+  return fetchItems(true);
+}
 
+/**
+ * 問題を FSRS の状態と復習回数付きで読む(1000件を超えても全部)。
+ * getActiveItems は React の cache で1回の表示の中で使い回す。ホームでは
+ * 復習の振り分け・一覧・科目一覧の3か所から呼ばれ、毎回同じ重い読み込みをしていたため。
+ */
+async function fetchItems(archived: boolean): Promise<ItemWithReviewState[]> {
+  const supabase = await createClient();
+  const { data, error } = await fetchAll((from, to) =>
+    supabase
+      .from("study_items")
+      .select(ITEM_SELECT)
+      .eq("is_archived", archived)
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(from, to),
+  );
   if (error) throw new Error(error.message);
-  return (data ?? []) as unknown as ItemWithReviewState[];
+  return data as unknown as ItemWithReviewState[];
 }
 
 /**
@@ -180,12 +185,16 @@ export async function getCalendarSchedule(): Promise<Map<string, CalendarDay>> {
  */
 export async function getTrainableItemCount(): Promise<number> {
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("study_review_logs")
-    .select("item_id, rating, reviewed_at")
-    .order("reviewed_at", { ascending: true });
+  const { data, error } = await fetchAll((from, to) =>
+    supabase
+      .from("study_review_logs")
+      .select("item_id, rating, reviewed_at")
+      .order("reviewed_at", { ascending: true })
+      .order("id")
+      .range(from, to),
+  );
   if (error) return 0;
-  return countTrainableItems((data ?? []) as RawLog[]);
+  return countTrainableItems(data as RawLog[]);
 }
 
 export interface Stats {
@@ -206,15 +215,21 @@ const DAILY_WINDOW = 30;
 export async function getStats(): Promise<Stats> {
   const supabase = await createClient();
 
-  const items = await getActiveItems();
-
-  const { data: logs, error } = await supabase
-    .from("study_review_logs")
-    .select("rating, reviewed_at")
-    .order("reviewed_at", { ascending: false });
+  // 問題と記録は互いに関係しないので同時に読む
+  const [items, { data: logs, error }] = await Promise.all([
+    getActiveItems(),
+    fetchAll((from, to) =>
+      supabase
+        .from("study_review_logs")
+        .select("rating, reviewed_at")
+        .order("reviewed_at", { ascending: false })
+        .order("id")
+        .range(from, to),
+    ),
+  ]);
   if (error) throw new Error(error.message);
 
-  const allLogs = (logs ?? []) as { rating: number; reviewed_at: string }[];
+  const allLogs = logs as { rating: number; reviewed_at: string }[];
   const today = todayKey();
 
   // --- 日別件数(直近30日。復習が無かった日も0で埋める) ---

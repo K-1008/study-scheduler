@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { DEFAULT_SETTINGS, type FsrsSettings } from "@/lib/fsrs";
 import { dayKeyDiff, isDayKey, todayKey } from "@/lib/date";
@@ -82,7 +83,8 @@ export function settingsForTag(
 }
 
 /** 設定行そのもの(最適化の実行履歴も含む)。未設定なら null */
-export async function getUserSettingsRow(): Promise<UserSettingsRow | null> {
+// 1回の表示の中で何度呼んでも、DBへは1回だけ問い合わせる(React の cache)
+export const getUserSettingsRow = cache(async function getUserSettingsRow(): Promise<UserSettingsRow | null> {
   const supabase = await createClient();
 
   // 列を列挙せず * にしている。マイグレーションを実行する前でも
@@ -92,4 +94,4 @@ export async function getUserSettingsRow(): Promise<UserSettingsRow | null> {
   // テーブル未作成でもアプリが落ちないようにする
   if (error) return null;
   return (data as UserSettingsRow | null) ?? null;
-}
+});

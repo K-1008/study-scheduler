@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { isDayKey } from "@/lib/date";
 import { safeSiteUrl } from "@/lib/links";
+import { fetchAll } from "@/lib/fetch-all";
 import { getUserSettingsRow, SUBJECT_MAX } from "@/lib/settings";
 import { optimizeParameters, MIN_TRAINABLE_ITEMS, type RawLog } from "@/lib/optimizer";
 
@@ -55,15 +56,20 @@ export async function runOptimization() {
   } = await supabase.auth.getUser();
   if (!user) throw new Error("認証されていません");
 
-  const { data, error } = await supabase
-    .from("study_review_logs")
-    .select("item_id, rating, reviewed_at")
-    .order("reviewed_at", { ascending: true });
+  // 1000件を超えても全部使う(lib/fetch-all.ts)
+  const { data, error } = await fetchAll((from, to) =>
+    supabase
+      .from("study_review_logs")
+      .select("item_id, rating, reviewed_at")
+      .order("reviewed_at", { ascending: true })
+      .order("id")
+      .range(from, to),
+  );
   if (error) redirect(`/settings?error=${encodeURIComponent(error.message)}`);
 
   let result;
   try {
-    result = await optimizeParameters((data ?? []) as RawLog[]);
+    result = await optimizeParameters(data as RawLog[]);
   } catch (e) {
     redirect(`/settings?error=${encodeURIComponent(e instanceof Error ? e.message : String(e))}`);
   }
